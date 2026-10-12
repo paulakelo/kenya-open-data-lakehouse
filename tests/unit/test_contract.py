@@ -2,8 +2,15 @@ from datetime import date
 from pathlib import Path
 
 import pyarrow as pa
+import pytest
+from pydantic import ValidationError
 
-from kenya_lakehouse.validation.contract import check_freshness, load_contract, validate_table
+from kenya_lakehouse.validation.contract import (
+    RowCount,
+    check_freshness,
+    load_contract,
+    validate_table,
+)
 
 from .helpers import good_row, make_contract, table_of
 
@@ -67,3 +74,8 @@ def test_all_failures_reported_together():
 def test_freshness():
     assert check_freshness(date(2026, 7, 1), date(2026, 10, 1), 730) == []
     assert check_freshness(date(2020, 1, 1), date(2026, 10, 1), 730) != []
+
+
+def test_row_count_min_greater_than_max_rejected():
+    with pytest.raises(ValidationError, match="row_count.min must be <= row_count.max"):
+        RowCount(min=10, max=5)

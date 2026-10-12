@@ -5,7 +5,7 @@ from typing import Literal
 import pyarrow as pa
 import pyarrow.compute as pc
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 ARROW_TYPES: dict[str, pa.DataType] = {
     "string": pa.string(),
@@ -23,6 +23,12 @@ class ColumnSpec(BaseModel):
 class RowCount(BaseModel):
     min: int
     max: int
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "RowCount":
+        if self.min > self.max:
+            raise ValueError("row_count.min must be <= row_count.max")
+        return self
 
 
 class Contract(BaseModel):

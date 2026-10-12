@@ -3,15 +3,15 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, assert_never
 
 import httpx
 
 from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
-from kenya_lakehouse.ingestion import worldbank
-from kenya_lakehouse.ingestion.config import DatasetConfig
-from kenya_lakehouse.ingestion.worldbank import FetchedFile
+from kenya_lakehouse.ingestion import geoboundaries, worldbank
+from kenya_lakehouse.ingestion.config import GeoBoundariesConfig, WorldBankConfig
+from kenya_lakehouse.ingestion.http import FetchedFile
 from kenya_lakehouse.metadata.manifest import (
     FileRecord,
     Manifest,
@@ -49,8 +49,16 @@ def _log_run(dataset_dir: Path, now: datetime, status: str, fingerprint: str) ->
         fh.write(json.dumps(entry) + "\n")
 
 
+def _fetch(client: httpx.Client, cfg: WorldBankConfig | GeoBoundariesConfig) -> list[FetchedFile]:
+    if isinstance(cfg, WorldBankConfig):
+        return worldbank.fetch_all(client, cfg)
+    if isinstance(cfg, GeoBoundariesConfig):
+        return geoboundaries.fetch_all(client, cfg)
+    assert_never(cfg)  # adding a third kind without handling it is now a mypy error
+
+
 def run_ingestion(
-    cfg: DatasetConfig,
+    cfg: WorldBankConfig | GeoBoundariesConfig,
     lake_root: Path,
     *,
     client: httpx.Client | None = None,
@@ -59,11 +67,13 @@ def run_ingestion(
     now = now or datetime.now(UTC)
     owns_client = client is None
     client = client or httpx.Client(
-        timeout=30.0, headers={"User-Agent": "kenya-open-data-lakehouse/0.1"}
+        timeout=30.0,
+        follow_redirects=True,
+        headers={"User-Agent": "kenya-open-data-lakehouse/0.1"},
     )
     try:
-        # Fetch EVERYTHING in memory first: a failure on page 3 leaves the lake untouched.
-        files = worldbank.fetch_all(client, cfg)
+        # Fetch EVERYTHING in memory first: a failure leaves the lake untouched.
+        files = _fetch(client, cfg)
     finally:
         if owns_client:
             client.close()

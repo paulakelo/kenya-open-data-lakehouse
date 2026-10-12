@@ -1,47 +1,16 @@
 import json
 import logging
-from dataclasses import dataclass
 
 import httpx
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from kenya_lakehouse.ingestion.config import DatasetConfig
+from kenya_lakehouse.ingestion.config import WorldBankConfig
+from kenya_lakehouse.ingestion.http import FetchedFile, get_with_retry
 
 log = logging.getLogger(__name__)
 
 
 class WorldBankError(Exception):
     """The API answered, but not with usable data."""
-
-
-@dataclass(frozen=True)
-class FetchedFile:
-    filename: str
-    url: str
-    params: dict[str, str | int]
-    status_code: int
-    content: bytes  # exact bytes from the wire; never re-serialized
-
-
-def _is_retryable(exc: BaseException) -> bool:
-    if isinstance(exc, httpx.TransportError):  # timeouts, connection resets
-        return True
-    if isinstance(exc, httpx.HTTPStatusError):
-        code = exc.response.status_code
-        return code >= 500 or code == 429
-    return False  # 4xx = our bug, fail immediately
-
-
-@retry(
-    retry=retry_if_exception(_is_retryable),
-    stop=stop_after_attempt(4),
-    wait=wait_exponential(multiplier=1, max=20),
-    reraise=True,
-)
-def _get(client: httpx.Client, url: str, params: dict[str, str | int]) -> httpx.Response:
-    response = client.get(url, params=params)
-    response.raise_for_status()
-    return response
 
 
 def _check_payload(content: bytes) -> tuple[int, int]:
@@ -64,13 +33,15 @@ def _check_payload(content: bytes) -> tuple[int, int]:
     return int(head["page"]), int(head["pages"])
 
 
-def fetch_indicator(client: httpx.Client, cfg: DatasetConfig, indicator: str) -> list[FetchedFile]:
+def fetch_indicator(
+    client: httpx.Client, cfg: WorldBankConfig, indicator: str
+) -> list[FetchedFile]:
     url = cfg.url.format(indicator=indicator)
     files: list[FetchedFile] = []
     page, pages = 1, 1
     while page <= pages:
         params = {**cfg.params, "page": page}
-        response = _get(client, url, params)
+        response = get_with_retry(client, url, params)
         _, pages = _check_payload(response.content)
         files.append(
             FetchedFile(
@@ -86,7 +57,7 @@ def fetch_indicator(client: httpx.Client, cfg: DatasetConfig, indicator: str) ->
     return files
 
 
-def fetch_all(client: httpx.Client, cfg: DatasetConfig) -> list[FetchedFile]:
+def fetch_all(client: httpx.Client, cfg: WorldBankConfig) -> list[FetchedFile]:
     files: list[FetchedFile] = []
     for indicator in cfg.indicators:
         files.extend(fetch_indicator(client, cfg, indicator))

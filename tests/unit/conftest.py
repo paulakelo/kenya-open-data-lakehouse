@@ -2,18 +2,18 @@ import httpx
 import pytest
 from tenacity import wait_none
 
-from kenya_lakehouse.ingestion import worldbank
-from kenya_lakehouse.ingestion.config import DatasetConfig
+from kenya_lakehouse.ingestion import http
+from kenya_lakehouse.ingestion.config import GeoBoundariesConfig, WorldBankConfig
 
 
 @pytest.fixture(autouse=True)
 def no_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(worldbank._get.retry, "wait", wait_none())
+    monkeypatch.setattr(http.get_with_retry.retry, "wait", wait_none())
 
 
 @pytest.fixture
-def cfg() -> DatasetConfig:
-    return DatasetConfig(
+def cfg() -> WorldBankConfig:
+    return WorldBankConfig(
         name="worldbank_population",
         source="worldbank",
         kind="http_json_paginated",
@@ -22,6 +22,20 @@ def cfg() -> DatasetConfig:
         params={"format": "json", "per_page": 100},
         license="CC BY 4.0",
         attribution="The World Bank: test",
+    )
+
+
+@pytest.fixture
+def geo_cfg() -> GeoBoundariesConfig:
+    return GeoBoundariesConfig(
+        name="geoboundaries_kenya_adm1",
+        source="geoboundaries",
+        kind="geoboundaries_api",
+        api_url="https://www.geoboundaries.org/api/current/gbOpen/{iso3}/{adm_level}/",
+        iso3="KEN",
+        adm_level="ADM1",
+        license="test",
+        attribution="test",
     )
 
 
