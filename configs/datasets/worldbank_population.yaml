@@ -5,4 +5,4 @@ url: https://api.worldbank.org/v2/country/KE/indicator/{indicator}
 indicators: [SP.POP.TOTL, SP.POP.GROW]
 params: {format: json, per_page: 100}
 license: "CC BY 4.0"
-attribution: "World Bank, World Development Indicators"
+attribution: "The World Bank: World Development Indicators: United Nations Population Division and other sources (see indicator metadata)"
