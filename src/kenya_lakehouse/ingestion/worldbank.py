@@ -64,9 +64,7 @@ def _check_payload(content: bytes) -> tuple[int, int]:
     return int(head["page"]), int(head["pages"])
 
 
-def fetch_indicator(
-    client: httpx.Client, cfg: DatasetConfig, indicator: str
-) -> list[FetchedFile]:
+def fetch_indicator(client: httpx.Client, cfg: DatasetConfig, indicator: str) -> list[FetchedFile]:
     url = cfg.url.format(indicator=indicator)
     files: list[FetchedFile] = []
     page, pages = 1, 1
