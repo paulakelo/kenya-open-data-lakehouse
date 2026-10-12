@@ -1,11 +1,25 @@
 repo-structure-0.md
 
+# Environments
 .venv/
+
+# Python cache
 __pycache__/
 .env.example/
 .env/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+
+# KNBS safety guards
 *.xlsx
 *.zip
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+
