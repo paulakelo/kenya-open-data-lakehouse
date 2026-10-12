@@ -1,31 +1,34 @@
-"""CLI entry-point for the Kenya Open Data Lakehouse."""
-
-from __future__ import annotations
-
 import argparse
+import logging
 import sys
 
+from kenya_lakehouse.common.logging import configure_logging
+from kenya_lakehouse.common.settings import get_settings
+from kenya_lakehouse.ingestion.config import load_dataset_config
+from kenya_lakehouse.ingestion.runner import run_ingestion
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(
-        prog="lakehouse",
-        description="Kenya Open Data Lakehouse CLI",
-    )
-    sub = parser.add_subparsers(dest="command")
+log = logging.getLogger(__name__)
 
-    # --- ingest ---------------------------------------------------------
-    ingest_parser = sub.add_parser("ingest", help="Ingest a dataset into the lakehouse")
-    ingest_parser.add_argument("dataset", help="Name of the dataset to ingest")
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="lakehouse")
+    sub = parser.add_subparsers(dest="command", required=True)
+    ingest = sub.add_parser("ingest", help="Fetch a dataset into the raw layer")
+    ingest.add_argument("dataset")
     args = parser.parse_args(argv)
 
-    if args.command is None:
-        parser.print_help()
-        sys.exit(1)
+    settings = get_settings()
+    configure_logging(settings.log_level)
 
-    if args.command == "ingest":
-        print(f"[lakehouse] ingesting dataset: {args.dataset}  (not yet implemented)")
+    try:
+        cfg = load_dataset_config(args.dataset, settings.config_dir)
+        result = run_ingestion(cfg, settings.lake_root)
+    except Exception:
+        log.exception("ingestion failed")
+        return 1
+    print(f"{result.status}: {result.run_dir}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
