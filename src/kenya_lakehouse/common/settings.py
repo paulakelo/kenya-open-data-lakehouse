@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     lake_root: Path = Path("./data")
     log_level: str = "INFO"
     config_dir: Path = Path("configs/datasets")
+    contract_dir: Path = Path("data_contracts")
 
 
 def get_settings() -> Settings:

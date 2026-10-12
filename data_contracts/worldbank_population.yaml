@@ -1,0 +1,22 @@
+dataset: worldbank_population
+version: 1
+columns:
+  - {name: indicator_id,   type: string,  nullable: false}
+  - {name: indicator_name, type: string,  nullable: false}
+  - {name: country_id,     type: string,  nullable: false}
+  - {name: country_iso3,   type: string,  nullable: false}
+  - {name: country_name,   type: string,  nullable: false}
+  - {name: year,           type: int32,   nullable: false}
+  - {name: value,          type: float64, nullable: true}   # unreleased years come back null
+  - {name: unit,           type: string,  nullable: true}
+  - {name: obs_status,     type: string,  nullable: true}
+  - {name: decimal,        type: int32,   nullable: true}
+primary_key: [indicator_id, country_iso3, year]
+row_count: {min: 100, max: 400}          # 2 indicators x ~65 years
+max_null_fraction: {value: 0.15}
+allowed_values:
+  country_iso3: [KEN]
+  indicator_id: [SP.POP.TOTL, SP.POP.GROW]
+int_ranges:
+  year: [1960, 2100]
+max_source_age_days: 730

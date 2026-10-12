@@ -26,6 +26,18 @@ class Manifest(BaseModel):
     files: list[FileRecord]
 
 
+class BronzeManifest(BaseModel):
+    dataset: str
+    raw_run: str
+    contract_version: int
+    row_count: int
+    columns: dict[str, str]  # column name -> arrow type, for schema-drift diffs
+    parquet_sha256: str
+    pipeline_version: str
+    git_sha: str | None
+    built_at: datetime
+
+
 def pipeline_version() -> str:
     return version("kenya-lakehouse")
 

@@ -34,7 +34,7 @@ def compute_fingerprint(files: list[FetchedFile]) -> str:
     return sha256_bytes("\n".join(lines).encode())
 
 
-def _latest_run(dataset_dir: Path) -> tuple[Path, Manifest] | None:
+def latest_run(dataset_dir: Path) -> tuple[Path, Manifest] | None:
     runs = sorted(dataset_dir.glob("retrieved_at=*"))  # UTC timestamps sort lexically
     if not runs:
         return None
@@ -71,7 +71,7 @@ def run_ingestion(
     fingerprint = compute_fingerprint(files)
     dataset_dir = lake_root / "raw" / cfg.source / cfg.name
 
-    latest = _latest_run(dataset_dir)
+    latest = latest_run(dataset_dir)
     if latest and latest[1].content_fingerprint == fingerprint:
         log.info("no change since %s; nothing written", latest[0].name)
         _log_run(dataset_dir, now, "unchanged", fingerprint)
