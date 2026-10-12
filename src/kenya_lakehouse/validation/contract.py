@@ -11,12 +11,13 @@ ARROW_TYPES: dict[str, pa.DataType] = {
     "string": pa.string(),
     "int32": pa.int32(),
     "float64": pa.float64(),
+    "binary": pa.binary(),
 }
 
 
 class ColumnSpec(BaseModel):
     name: str
-    type: Literal["string", "int32", "float64"]
+    type: Literal["string", "int32", "float64", "binary"]
     nullable: bool
 
 
@@ -31,6 +32,14 @@ class RowCount(BaseModel):
         return self
 
 
+class SpatialSpec(BaseModel):
+    geometry_column: str = "geometry"
+    crs: Literal["OGC:CRS84"]
+    geometry_types: list[str]
+    bbox: tuple[float, float, float, float]  # minx, miny, maxx, maxy
+    require_valid: bool = True
+
+
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -39,10 +48,12 @@ class Contract(BaseModel):
     columns: list[ColumnSpec]
     primary_key: list[str]
     row_count: RowCount
+    unique_keys: list[list[str]] = []
+    spatial: SpatialSpec | None = None
     max_null_fraction: dict[str, float] = {}
     allowed_values: dict[str, list[str]] = {}
     int_ranges: dict[str, tuple[int, int]] = {}
-    max_source_age_days: int
+    max_source_age_days: int | None = None
 
 
 class ContractViolation(Exception):
@@ -91,10 +102,10 @@ def validate_table(table: pa.Table, contract: Contract) -> list[str]:
         if frac > max_frac:
             failures.append(f"{name}: null fraction {frac:.2%} exceeds {max_frac:.2%}")
 
-    pk = contract.primary_key
-    unique_rows = table.select(pk).group_by(pk).aggregate([]).num_rows
-    if unique_rows != table.num_rows:
-        failures.append(f"primary key {pk}: {table.num_rows - unique_rows} duplicate rows")
+    for key in [contract.primary_key, *contract.unique_keys]:
+        dupes = table.num_rows - table.select(key).group_by(key).aggregate([]).num_rows
+        if dupes:
+            failures.append(f"key {key}: {dupes} duplicate rows")
 
     lo, hi = contract.row_count.min, contract.row_count.max
     if not lo <= table.num_rows <= hi:

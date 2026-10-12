@@ -1,0 +1,21 @@
+dataset: geoboundaries_kenya_adm1
+version: 1
+columns:
+  - {name: shape_group, type: string, nullable: false}
+  - {name: shape_id,    type: string, nullable: false}
+  - {name: shape_iso,   type: string, nullable: false}
+  - {name: shape_name,  type: string, nullable: false}
+  - {name: shape_type,  type: string, nullable: false}
+  - {name: geometry,    type: binary, nullable: false}   # WKB
+primary_key: [shape_id]
+unique_keys: [[shape_iso], [shape_name]]
+row_count: {min: 47, max: 47}                          # Kenya has 47 counties
+allowed_values:
+  shape_group: [KEN]
+  shape_type: [ADM1]
+spatial:
+  geometry_column: geometry
+  crs: "OGC:CRS84"
+  geometry_types: [Polygon, MultiPolygon]
+  bbox: [33.5, -5.0, 42.5, 5.5]                        # generous box around Kenya
+  require_valid: true

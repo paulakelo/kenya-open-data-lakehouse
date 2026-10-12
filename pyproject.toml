@@ -9,6 +9,7 @@ dependencies = [
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
   "pyyaml>=6.0",
+  "shapely>=2.2.0",
   "tenacity>=8.3",
 ]
 
@@ -44,7 +45,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow.*"]
+module = ["pyarrow.*", "shapely.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

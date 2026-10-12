@@ -14,25 +14,27 @@ From the raw metadata (`metadata.json`):
 - **Boundary ISO:** `KEN`
 - **Boundary Type / Level:** `ADM1` (Counties)
 - **Feature Count:** 47 administrative units
+  - Geometry distribution: 43 `Polygon`, 4 `MultiPolygon`.
+  - The 4 `MultiPolygon` counties verified from the data are: **Lamu**, **Kilifi**, **Kwale**, and **Mombasa** (coastal island/archipelago areas).
 - **Boundary Year Represented:** `2020`
   > **Note on Temporal Scope:** Boundaries reflect the year **2020** (per `boundaryYearRepresented`), not "today". Kenya county boundaries were established under the 2010 Constitution and demarcated in subsequent years; analyses must note this representation year.
 - **Underlying Boundary Source:** RCMRD Africa GeoPortal (`rcmrd.africageoportal.com/datasets/africageoportal`)
 - **Boundary Source URL:** `rcmrd.africageoportal.com/datasets/africageoportal`
+- **License Detail:** `licenseDetail: "nan"` is a literal string — a pandas NaN that leaked upstream. Raw preserves it, but nothing downstream may treat it as a real value.
 - **Source Data Update Date:** `Thu Jan 19 07:31:04 2023`
 - **geoBoundaries Build Date:** `Dec 12, 2023`
 - **Pinned Download URL:** `https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/KEN/ADM1/geoBoundaries-KEN-ADM1.geojson`
 
 ## Licensing & Attribution
 
-- **Compilation License (`gbOpen`):** CC BY 4.0 compliant.
-- **Underlying Boundary License:** `Public Domain`
-- **License Source:** `rcmrd.africageoportal.com/datasets/africageoportal`
-- **Compatibility:** The underlying dataset is in the Public Domain, which is fully compatible with CC BY 4.0 compilation and redistributions.
+- **Compilation License (`gbOpen`):** CC BY 4.0 compliant compilation.
+- **Underlying Source License:**
+  > geoBoundaries metadata lists the source license as "Public Domain" (source: RCMRD Africa GeoPortal). RCMRD's own terms were not independently verified. Attribution to geoBoundaries and RCMRD is retained regardless.
 
 ### Required Attribution
 
 ```text
-geoBoundaries, William & Mary geoLab (Runfola et al. 2020, doi:10.1371/journal.pone.0231866); underlying source: RCMRD Africa GeoPortal (Public Domain)
+geoBoundaries, William & Mary geoLab (Runfola et al. 2020, doi:10.1371/journal.pone.0231866); underlying source per metadata.json
 ```
 
 Citation:

@@ -1,14 +1,15 @@
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol, assert_never
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
-from kenya_lakehouse.ingestion.config import DatasetConfig
+from kenya_lakehouse.ingestion.config import GeoBoundariesConfig, WorldBankConfig
 from kenya_lakehouse.ingestion.runner import latest_run
 from kenya_lakehouse.metadata.manifest import (
     BronzeManifest,
@@ -16,13 +17,14 @@ from kenya_lakehouse.metadata.manifest import (
     current_git_sha,
     pipeline_version,
 )
-from kenya_lakehouse.transformation.worldbank_bronze import build_table
+from kenya_lakehouse.transformation import geoboundaries_bronze, worldbank_bronze
 from kenya_lakehouse.validation.contract import (
     Contract,
     ContractViolation,
     check_freshness,
     validate_table,
 )
+from kenya_lakehouse.validation.spatial import validate_spatial
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +40,26 @@ class BronzeResult:
     rows: int
 
 
+class Builder(Protocol):
+    def __call__(
+        self,
+        raw_dir: Path,
+        manifest: Manifest,
+        contract: Contract,
+        *,
+        pipeline_version: str,
+        git_sha: str | None,
+    ) -> tuple[pa.Table, date | None]: ...
+
+
+def _builder_for(cfg: WorldBankConfig | GeoBoundariesConfig) -> Builder:
+    if isinstance(cfg, WorldBankConfig):
+        return worldbank_bronze.build_table
+    if isinstance(cfg, GeoBoundariesConfig):
+        return geoboundaries_bronze.build_table
+    assert_never(cfg)
+
+
 def _verify_raw_integrity(raw_dir: Path, manifest: Manifest) -> None:
     for rec in manifest.files:
         actual = sha256_bytes((raw_dir / rec.filename).read_bytes())
@@ -47,7 +69,11 @@ def _verify_raw_integrity(raw_dir: Path, manifest: Manifest) -> None:
 
 
 def build_bronze(
-    cfg: DatasetConfig, contract: Contract, lake_root: Path, *, now: datetime | None = None
+    cfg: WorldBankConfig | GeoBoundariesConfig,
+    contract: Contract,
+    lake_root: Path,
+    *,
+    now: datetime | None = None,
 ) -> BronzeResult:
     now = now or datetime.now(UTC)
     latest = latest_run(lake_root / "raw" / cfg.source / cfg.name)
@@ -66,12 +92,19 @@ def build_bronze(
     _verify_raw_integrity(raw_dir, manifest)
 
     version, sha = pipeline_version(), current_git_sha()
-    table, source_last_updated = build_table(
+    table, source_last_updated = _builder_for(cfg)(
         raw_dir, manifest, contract, pipeline_version=version, git_sha=sha
     )
-    failures = validate_table(table, contract) + check_freshness(
-        source_last_updated, now.date(), contract.max_source_age_days
-    )
+    failures = validate_table(table, contract)
+    if contract.spatial:
+        failures += validate_spatial(table, contract.spatial)
+    if contract.max_source_age_days is not None:
+        if source_last_updated is None:
+            failures.append("contract requires source freshness but the source date is unknown")
+        else:
+            failures += check_freshness(
+                source_last_updated, now.date(), contract.max_source_age_days
+            )
     if failures:
         raise ContractViolation(failures)  # nothing has been written yet
 

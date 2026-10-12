@@ -79,3 +79,9 @@ def test_freshness():
 def test_row_count_min_greater_than_max_rejected():
     with pytest.raises(ValidationError, match="row_count.min must be <= row_count.max"):
         RowCount(min=10, max=5)
+
+
+def test_unique_key_violation():
+    contract = make_contract(unique_keys=[["country_name"]])
+    table = table_of([good_row(year=2019), good_row(year=2020)])  # same country_name, different PK
+    assert any("duplicate" in f for f in validate_table(table, contract))
