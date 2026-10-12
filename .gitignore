@@ -1,0 +1,11 @@
+repo-structure-0.md
+
+.venv/
+__pycache__/
+.env.example/
+.env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.xlsx
+*.zip
