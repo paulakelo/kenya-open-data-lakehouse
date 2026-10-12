@@ -1,0 +1,8 @@
+name: worldbank_population
+source: worldbank
+kind: http_json_paginated
+url: https://api.worldbank.org/v2/country/KE/indicator/{indicator}
+indicators: [SP.POP.TOTL, SP.POP.GROW]
+params: {format: json, per_page: 100}
+license: "CC BY 4.0"
+attribution: "World Bank, World Development Indicators"
