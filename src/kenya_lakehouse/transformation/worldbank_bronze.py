@@ -6,6 +6,7 @@ from typing import Any
 import pyarrow as pa
 
 from kenya_lakehouse.metadata.manifest import Manifest
+from kenya_lakehouse.transformation.lineage import LINEAGE_FIELDS, lineage_values
 from kenya_lakehouse.validation.contract import Contract, arrow_schema
 
 EXPECTED_ROW_KEYS = {
@@ -18,19 +19,6 @@ EXPECTED_ROW_KEYS = {
     "obs_status",
     "decimal",
 }
-
-LINEAGE_FIELDS = [
-    pa.field("_source", pa.string()),
-    pa.field("_dataset", pa.string()),
-    pa.field("_raw_run", pa.string()),
-    pa.field("_raw_file", pa.string()),
-    pa.field("_raw_row", pa.int32()),
-    pa.field("_raw_sha256", pa.string()),
-    pa.field("_retrieved_at", pa.timestamp("us", tz="UTC")),
-    pa.field("_source_last_updated", pa.date32()),
-    pa.field("_pipeline_version", pa.string()),
-    pa.field("_git_sha", pa.string()),
-]
 
 
 class RawParseError(Exception):
@@ -84,7 +72,6 @@ def build_table(
     git_sha: str | None,
 ) -> tuple[pa.Table, date]:
     """Parse every file of a raw run into one table; return it with the newest source date."""
-    raw_run = raw_dir.name.removeprefix("retrieved_at=")
     all_rows: list[dict[str, Any]] = []
     newest = date.min
     for rec in manifest.files:
@@ -92,15 +79,14 @@ def build_table(
         newest = max(newest, last_updated)
         for row in rows:
             row.update(
-                _source=manifest.source,
-                _dataset=manifest.dataset,
-                _raw_run=raw_run,
-                _raw_file=rec.filename,
-                _raw_sha256=rec.sha256,
-                _retrieved_at=manifest.retrieved_at,
-                _source_last_updated=last_updated,
-                _pipeline_version=pipeline_version,
-                _git_sha=git_sha,
+                lineage_values(
+                    raw_dir,
+                    manifest,
+                    rec,
+                    source_last_updated=last_updated,
+                    pipeline_version=pipeline_version,
+                    git_sha=git_sha,
+                )
             )
         all_rows.extend(rows)
 
