@@ -1,3 +1,4 @@
+import contextlib
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -54,8 +55,6 @@ def test_fetch_failure_leaves_lake_untouched(cfg, tmp_path):  # type: ignore[no-
         return paged_handler(3)(request)
 
     respx.get(URL).mock(side_effect=handler)
-    try:
+    with contextlib.suppress(httpx.HTTPStatusError):
         run_ingestion(cfg, tmp_path, now=T0)
-    except httpx.HTTPStatusError:
-        pass
     assert not (tmp_path / "raw").exists()
