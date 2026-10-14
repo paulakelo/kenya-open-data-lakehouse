@@ -1,3 +1,7 @@
+{{ config(
+    location=env_var('LAKE_ROOT', 'data') ~ '/silver/stg_worldbank_indicators.parquet'
+) }}
+
 WITH wb_source AS (
     {{ latest_bronze('bronze', 'worldbank_population') }}
 ),

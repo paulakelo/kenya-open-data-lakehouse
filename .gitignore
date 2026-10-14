@@ -17,3 +17,13 @@ data/
 # KNBS safety guards
 *.xlsx
 *.zip
+
+# dbt artifacts
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+*.duckdb
+*.duckdb.wal
+
+

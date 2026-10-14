@@ -4,5 +4,4 @@ kenya_lakehouse:
     dev:
       type: duckdb
       path: "{{ env_var('LAKE_ROOT', 'data') }}/lakehouse.duckdb"
-      settings:
-        external_root: "{{ env_var('LAKE_ROOT', 'data') }}"
+      external_root: "{{ env_var('LAKE_ROOT', 'data') }}"

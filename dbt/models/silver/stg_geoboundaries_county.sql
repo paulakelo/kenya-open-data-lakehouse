@@ -1,3 +1,7 @@
+{{ config(
+    location=env_var('LAKE_ROOT', 'data') ~ '/silver/stg_geoboundaries_county.parquet'
+) }}
+
 WITH source AS (
     {{ latest_bronze('bronze', 'geoboundaries_kenya_adm1') }}
 ),

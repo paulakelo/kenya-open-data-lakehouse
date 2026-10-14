@@ -1,3 +1,7 @@
+{{ config(
+    location=env_var('LAKE_ROOT', 'data') ~ '/silver/stg_census_county_population.parquet'
+) }}
+
 WITH census_source AS (
     {{ latest_bronze('bronze', 'knbs_census2019_vol1') }}
 ),

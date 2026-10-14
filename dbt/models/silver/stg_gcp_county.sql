@@ -1,3 +1,7 @@
+{{ config(
+    location=env_var('LAKE_ROOT', 'data') ~ '/silver/stg_gcp_county.parquet'
+) }}
+
 WITH gcp_source AS (
     {{ latest_bronze('bronze', 'knbs_gcp2025') }}
 ),

@@ -43,7 +43,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [2020, 2021, 2022, 2023, 2024]
+              arguments:
+                values: [2020, 2021, 2022, 2023, 2024]
       - name: gcp_amount_ksh_million
         description: "Nominal Gross County Product in KSh Million at current prices"
         tests:
@@ -61,6 +62,5 @@ models:
         tests:
           - not_null
       - name: indicator_value
-        description: "Numeric value of the indicator"
-        tests:
-          - not_null
+        description: "Numeric value of the indicator (nullable for years without growth baseline)"
+
