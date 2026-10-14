@@ -1,5 +1,7 @@
 # kenya-open-data-lakehouse
 
+[![CI](https://github.com/paulakelo/kenya-open-data-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/paulakelo/kenya-open-data-lakehouse/actions/workflows/ci.yml)
+
 Open data lakehouse pipeline for Kenya statistical and spatial indicators.
 
 ## Data Sources

@@ -15,6 +15,7 @@ This document is the repository's single source of truth for completed milestone
 | **M5: Manual File Ingestion** | Done | Generic `ManualFileConfig`, `--file` flag, magic bytes, SHA-256 fingerprint | `lakehouse ingest knbs_census2019_vol1 --file <path>` |
 | **M6: Census Bronze & County Crosswalk** | Done | Table 2.2 extraction, `sum_equals` contract, national reconciliation, crosswalk CLI | `lakehouse bronze knbs_census2019_vol1`, `lakehouse crosswalk` |
 | **M7: Gross County Product (GCP) 2025 Raw & Bronze** | Done | Table 8 extraction (wide), reconciliation tolerance, manifest metadata | `lakehouse ingest/bronze knbs_gcp2025` |
+| **M7.5: GitHub Actions CI** | Done | Multi-version matrix CI, setup-uv caching, Dependabot, zero-network tests, ADR | GitHub Actions workflow runs, `make check` |
 | **M8: Silver Conformed Layer** | Pending | Conformed schema, unpivoting GCP series, crosswalk integration | Upcoming |
 
 ---
@@ -133,6 +134,23 @@ This document is the repository's single source of truth for completed milestone
 - **Decisions:**
   - Selected Table 8 (nominal GCP) as canonical baseline economic dataset; rejected per capita as a separate Bronze table since it is derived and can be modeled analytically in Gold/Silver.
   - Normalized alias lookup in crosswalk allows case-insensitive matching across datasets without duplicating uppercase entries in `county_aliases.yaml`.
+
+### Milestone 7.5: GitHub Actions CI Quality Gate
+
+- **Done:**
+  - Implemented GitHub Actions CI workflow (`.github/workflows/ci.yml`) triggered on push and pull request.
+  - Configured Python matrix (`3.11` and `3.13`) using `astral-sh/setup-uv` with caching and `uv sync --frozen`.
+  - Action pins: pinned by immutable commit SHAs with semantic version comments (`actions/checkout` at `v7.0.1`, `astral-sh/setup-uv` at `v10.3.0`).
+  - Strict network isolation: verified `make check` runs `pytest -m "not integration"` so no live network hits happen in CI.
+  - Added `.github/dependabot.yml` configured for weekly dependency updates across both `uv` (Python lockfile) and `github-actions` ecosystems.
+  - Added CI status badge to `README.md`.
+  - Documented ADR in `docs/decisions/ci-synthetic-fixtures.md` explaining why CI exclusively uses synthetic test fixtures and zero real/copyrighted KNBS PDFs.
+- **Evidence:**
+  - `make check` passes locally (96 tests, ruff, mypy strict).
+  - GitHub Actions green run on `main` and verified failure on throwaway branch.
+- **Decisions:**
+  - SHA pinning for third-party actions to prevent supply-chain tag mutation; Dependabot tracks weekly SHA bumps to mitigate maintenance overhead.
+  - Complete zero-network isolation: CI runs hermetically in seconds with synthetic fixtures.
 
 ---
 
