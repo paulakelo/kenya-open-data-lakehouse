@@ -1,6 +1,7 @@
 import subprocess
 from datetime import datetime
 from importlib.metadata import version
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -9,7 +10,7 @@ class FileRecord(BaseModel):
     filename: str
     url: str
     params: dict[str, str | int]
-    status_code: int
+    status_code: int | None
     bytes: int
     sha256: str
 
@@ -22,6 +23,7 @@ class Manifest(BaseModel):
     git_sha: str | None
     license: str
     attribution: str
+    acquisition: Literal["http", "manual"] = "http"
     content_fingerprint: str  # hash over all file hashes: "did anything change?"
     files: list[FileRecord]
 

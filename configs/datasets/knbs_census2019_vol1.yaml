@@ -1,0 +1,8 @@
+name: knbs_census2019_vol1
+source: knbs
+kind: manual_file
+source_url: https://www.knbs.or.ke/wp-content/uploads/2023/09/2019-Kenya-population-and-Housing-Census-Volume-1-Population-By-County-And-Sub-County.pdf
+filename: 2019-census-volume-1.pdf
+expected_sha256: null
+license: "UNVERIFIED: no open license found; KNBS terms not confirmed. Do not redistribute."
+attribution: "Kenya National Bureau of Statistics: 2019 Kenya Population and Housing Census, Volume I: Population by County and Sub-County (November 2019)"

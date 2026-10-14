@@ -9,8 +9,13 @@ import httpx
 
 from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
-from kenya_lakehouse.ingestion import geoboundaries, worldbank
-from kenya_lakehouse.ingestion.config import GeoBoundariesConfig, WorldBankConfig
+from kenya_lakehouse.ingestion import geoboundaries, manual, worldbank
+from kenya_lakehouse.ingestion.config import (
+    AnyDatasetConfig,
+    GeoBoundariesConfig,
+    ManualFileConfig,
+    WorldBankConfig,
+)
 from kenya_lakehouse.ingestion.http import FetchedFile
 from kenya_lakehouse.metadata.manifest import (
     FileRecord,
@@ -49,20 +54,27 @@ def _log_run(dataset_dir: Path, now: datetime, status: str, fingerprint: str) ->
         fh.write(json.dumps(entry) + "\n")
 
 
-def _fetch(client: httpx.Client, cfg: WorldBankConfig | GeoBoundariesConfig) -> list[FetchedFile]:
+def _fetch(
+    client: httpx.Client,
+    cfg: AnyDatasetConfig,
+    local_file: Path | None = None,
+) -> list[FetchedFile]:
     if isinstance(cfg, WorldBankConfig):
         return worldbank.fetch_all(client, cfg)
     if isinstance(cfg, GeoBoundariesConfig):
         return geoboundaries.fetch_all(client, cfg)
-    assert_never(cfg)  # adding a third kind without handling it is now a mypy error
+    if isinstance(cfg, ManualFileConfig):
+        return manual.load_manual_file(cfg, local_file)
+    assert_never(cfg)  # adding another kind without handling it is a mypy error
 
 
 def run_ingestion(
-    cfg: WorldBankConfig | GeoBoundariesConfig,
+    cfg: AnyDatasetConfig,
     lake_root: Path,
     *,
     client: httpx.Client | None = None,
     now: datetime | None = None,
+    local_file: Path | None = None,
 ) -> RunResult:
     now = now or datetime.now(UTC)
     owns_client = client is None
@@ -73,7 +85,7 @@ def run_ingestion(
     )
     try:
         # Fetch EVERYTHING in memory first: a failure leaves the lake untouched.
-        files = _fetch(client, cfg)
+        files = _fetch(client, cfg, local_file=local_file)
     finally:
         if owns_client:
             client.close()
@@ -95,6 +107,7 @@ def run_ingestion(
         git_sha=current_git_sha(),
         license=cfg.license,
         attribution=cfg.attribution,
+        acquisition="manual" if isinstance(cfg, ManualFileConfig) else "http",
         content_fingerprint=fingerprint,
         files=[
             FileRecord(

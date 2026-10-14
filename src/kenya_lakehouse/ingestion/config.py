@@ -28,12 +28,20 @@ class GeoBoundariesConfig(BaseDatasetConfig):
     adm_level: str
 
 
+class ManualFileConfig(BaseDatasetConfig):
+    kind: Literal["manual_file"]
+    source_url: str
+    filename: str
+    expected_sha256: str | None = None
+
+
+AnyDatasetConfig = WorldBankConfig | GeoBoundariesConfig | ManualFileConfig
 # `kind` in the YAML decides which class validates the file.
-DatasetConfig = Annotated[WorldBankConfig | GeoBoundariesConfig, Field(discriminator="kind")]
-_adapter: TypeAdapter[WorldBankConfig | GeoBoundariesConfig] = TypeAdapter(DatasetConfig)
+DatasetConfig = Annotated[AnyDatasetConfig, Field(discriminator="kind")]
+_adapter: TypeAdapter[AnyDatasetConfig] = TypeAdapter(DatasetConfig)
 
 
-def load_dataset_config(name: str, config_dir: Path) -> WorldBankConfig | GeoBoundariesConfig:
+def load_dataset_config(name: str, config_dir: Path) -> AnyDatasetConfig:
     path = config_dir / f"{name}.yaml"
     if not path.is_file():
         raise FileNotFoundError(f"No dataset config at {path}")

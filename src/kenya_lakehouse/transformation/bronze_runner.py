@@ -9,7 +9,12 @@ import pyarrow.parquet as pq
 
 from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
-from kenya_lakehouse.ingestion.config import GeoBoundariesConfig, WorldBankConfig
+from kenya_lakehouse.ingestion.config import (
+    AnyDatasetConfig,
+    GeoBoundariesConfig,
+    ManualFileConfig,
+    WorldBankConfig,
+)
 from kenya_lakehouse.ingestion.runner import latest_run
 from kenya_lakehouse.metadata.manifest import (
     BronzeManifest,
@@ -52,11 +57,13 @@ class Builder(Protocol):
     ) -> tuple[pa.Table, date | None]: ...
 
 
-def _builder_for(cfg: WorldBankConfig | GeoBoundariesConfig) -> Builder:
+def _builder_for(cfg: AnyDatasetConfig) -> Builder:
     if isinstance(cfg, WorldBankConfig):
         return worldbank_bronze.build_table
     if isinstance(cfg, GeoBoundariesConfig):
         return geoboundaries_bronze.build_table
+    if isinstance(cfg, ManualFileConfig):
+        raise NotImplementedError("Bronze transformation for manual files is not implemented yet")
     assert_never(cfg)
 
 
@@ -69,7 +76,7 @@ def _verify_raw_integrity(raw_dir: Path, manifest: Manifest) -> None:
 
 
 def build_bronze(
-    cfg: WorldBankConfig | GeoBoundariesConfig,
+    cfg: AnyDatasetConfig,
     contract: Contract,
     lake_root: Path,
     *,

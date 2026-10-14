@@ -9,7 +9,7 @@ class FetchedFile:
     filename: str
     url: str
     params: dict[str, str | int]
-    status_code: int
+    status_code: int | None
     content: bytes  # exact bytes from the wire; never re-serialized
 
 
