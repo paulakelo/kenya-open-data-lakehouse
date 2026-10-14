@@ -21,7 +21,14 @@ KNBS has no confirmed open license and restricts automated access (e.g. web scra
 *Note: The following entries must be verified and recorded manually by the project owner.*
 
 - **Robots.txt URL:** `https://www.knbs.or.ke/robots.txt`
-  - Exact wording / directives: `[PLACEHOLDER: Record directives from knbs.or.ke/robots.txt]`
+  - Exact wording / directives:
+    ```text
+    User-agent: *
+    Disallow: /wp-admin/
+    Allow: /wp-admin/admin-ajax.php
+
+    Sitemap: https://www.knbs.or.ke/sitemap_index.xml
+    ```
 - **Terms / Copyright URL:** `[PLACEHOLDER: Record exact URL of KNBS Terms / Copyright]`
   - Exact wording: `[PLACEHOLDER: Record exact licensing/terms wording]`
 
