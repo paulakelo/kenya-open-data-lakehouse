@@ -7,6 +7,7 @@ from typing import Any
 
 import psycopg
 import pyarrow.parquet as pq
+from psycopg import sql
 
 logger = logging.getLogger(__name__)
 
@@ -68,23 +69,28 @@ def load_gold_to_postgres(
             expected_count = tbl.num_rows
 
             temp_table = f"_staging_{table_name}"
-            cur.execute(f"DROP TABLE IF EXISTS {temp_table};")
+            cur.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(temp_table)))
             cur.execute(
-                f"CREATE TEMP TABLE {temp_table} "
-                f"(LIKE serving.{table_name} INCLUDING DEFAULTS) ON COMMIT DROP;"
+                sql.SQL("CREATE TEMP TABLE {} (LIKE {} INCLUDING DEFAULTS) ON COMMIT DROP;").format(
+                    sql.Identifier(temp_table),
+                    sql.Identifier("serving", table_name),
+                )
             )
 
-            cols_csv = ", ".join(cols)
+            cols_identifiers = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
             selected_tbl = tbl.select(cols)
             pydict: dict[str, list[Any]] = selected_tbl.to_pydict()
 
-            with cur.copy(f"COPY {temp_table} ({cols_csv}) FROM STDIN") as copy:
+            copy_query = sql.SQL("COPY {} ({}) FROM STDIN").format(
+                sql.Identifier(temp_table), cols_identifiers
+            )
+            with cur.copy(copy_query) as copy:
                 for row_idx in range(expected_count):
                     row = [pydict[col][row_idx] for col in cols]
                     copy.write_row(row)
 
             # Validate staging count
-            cur.execute(f"SELECT count(*) FROM {temp_table};")
+            cur.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(temp_table)))
             row_res = cur.fetchone()
             staged_count = int(row_res[0]) if row_res else 0
             if staged_count != expected_count:
@@ -96,16 +102,23 @@ def load_gold_to_postgres(
             logger.info("Staged %d rows for %s", staged_count, table_name)
 
         # 2. Swap staging tables into serving schema atomically
-        target_tables_csv = ", ".join(f"serving.{t}" for t in TABLE_COLUMNS)
-        logger.info("Truncating serving tables: %s", target_tables_csv)
-        cur.execute(f"TRUNCATE {target_tables_csv} CASCADE;")
+        target_tables = sql.SQL(", ").join(sql.Identifier("serving", t) for t in TABLE_COLUMNS)
+        logger.info(
+            "Truncating serving tables: %s",
+            ", ".join(f"serving.{t}" for t in TABLE_COLUMNS),
+        )
+        cur.execute(sql.SQL("TRUNCATE {} CASCADE;").format(target_tables))
 
         for table_name, cols in TABLE_COLUMNS.items():
             temp_table = f"_staging_{table_name}"
-            cols_csv = ", ".join(cols)
+            cols_identifiers = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
             cur.execute(
-                f"INSERT INTO serving.{table_name} ({cols_csv}) "
-                f"SELECT {cols_csv} FROM {temp_table};"
+                sql.SQL("INSERT INTO {} ({}) SELECT {} FROM {};").format(
+                    sql.Identifier("serving", table_name),
+                    cols_identifiers,
+                    cols_identifiers,
+                    sql.Identifier(temp_table),
+                )
             )
             logger.info("Inserted %d rows into serving.%s", results[table_name], table_name)
 

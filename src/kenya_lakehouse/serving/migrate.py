@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from psycopg import sql
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def apply_migrations(db_url: str, migrations_dir: Path | None = None) -> list[st
             sql_content = file_path.read_text(encoding="utf-8")
 
             with conn.transaction(), conn.cursor() as cur:
-                cur.execute(sql_content)
+                cur.execute(sql.SQL(sql_content))
                 cur.execute(
                     "INSERT INTO serving.schema_migrations (version) VALUES (%s);",
                     (version,),

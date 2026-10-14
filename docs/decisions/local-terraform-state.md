@@ -11,6 +11,7 @@ Infrastructure as Code (IaC) requires maintaining a state file (`terraform.tfsta
 In production cloud environments with multiple engineers, remote state backends (such as AWS S3 with DynamoDB table state locking, or HCP Terraform) are industry standard to ensure state sharing and prevent concurrent write corruption.
 
 However, for a local-first, zero-cost portfolio project:
+
 1. **Chicken-and-Egg Bootstrap Problem**: Creating an S3 bucket and DynamoDB table for state storage requires either pre-existing cloud infrastructure or manual bootstrap scripts.
 2. **Cost & Cloud Lock-in**: Provisioning remote state requires an active AWS account, valid credit card credentials, and network connectivity, violating the core project requirement that the lakehouse must remain runnable and testable 100% locally with zero cloud spend.
 3. **Local MinIO Parity**: When running locally against MinIO (`http://127.0.0.1:9000`), DynamoDB locking is not natively available without additional heavy services (like LocalStack Pro), adding unnecessary system overhead for student hardware.

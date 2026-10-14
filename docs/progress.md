@@ -301,4 +301,3 @@ This document is the repository's single source of truth for completed milestone
    - Set up local Airflow container / runner (via `compose.yaml` or standalone local executor).
    - Author DAGs orchestrating ingestion -> bronze -> crosswalk -> dbt silver/gold -> serving load.
    - STOP at the gate after version check.
-

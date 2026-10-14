@@ -7,6 +7,7 @@ This document details the cost structure, pricing assumptions, regional trade-of
 ## 1. Executive Summary & Zero-Cost Local Strategy
 
 To ensure zero financial burden while developing, testing, and showcasing production-grade Infrastructure as Code (IaC):
+
 - **Development & Portfolio Default**: **MinIO** running in Docker/Podman via `compose.yaml`. Provides an S3-compatible API at `http://127.0.0.1:9000`. Tested and managed using standard Terraform AWS Provider. **Monthly Cost: $0.00**.
 - **Optional AWS Deployment**: If deployed to real AWS S3, the lakehouse's minimal data footprint (~30 MB) costs **< $0.01 per month** (fractions of a cent), and falls entirely within the 12-month AWS Free Tier.
 
@@ -27,6 +28,7 @@ To ensure zero financial burden while developing, testing, and showcasing produc
 | **AWS Budgets (Actions)** | 2 free budgets / month | 2 free budgets / month | $0.10/day per budget beyond first 2 |
 
 ### AWS Free Tier Rules (Non-Permanent)
+
 - **Eligibility**: 12 months from AWS account registration.
 - **Allowance**: 5 GB S3 Standard storage, 20,000 GET requests, 2,000 PUT requests, 15 GB data transfer out.
 - **Warning**: The 5 GB S3 Free Tier is **not permanent**. After month 12, standard pay-as-you-go pricing applies.
@@ -36,7 +38,8 @@ To ensure zero financial burden while developing, testing, and showcasing produc
 ## 3. Data Lake Volume & Cost Model
 
 ### Current Measured Volume
-```
+
+```text
 20M   data/raw
 2.3M  data/bronze
 2.7M  data/silver
@@ -46,7 +49,9 @@ To ensure zero financial burden while developing, testing, and showcasing produc
 ```
 
 ### Monthly Cost Estimation (Real AWS S3)
+
 Assuming 4 pipeline runs per month refreshing all datasets:
+
 1. **Storage**: $0.024 \times 0.03\text{ GB} = \mathbf{\$0.00072\text{ / month}}$.
 2. **PUT Requests**: ~200 PUT requests/month $\times \$0.005 / 1,000 = \mathbf{\$0.0010\text{ / month}}$.
 3. **GET Requests**: ~1,000 GET requests/month $\times \$0.0004 / 1,000 = \mathbf{\$0.0004\text{ / month}}$.
@@ -73,14 +78,18 @@ Assuming 4 pipeline runs per month refreshing all datasets:
 If you ever provision real resources on AWS with Terraform, execute this teardown checklist immediately after experimentation to guarantee zero recurring charges:
 
 1. [ ] Empty the S3 bucket:
+
    ```bash
    aws s3 rm s3://<bucket-name> --recursive
    # If versioning is enabled, remove all delete markers and object versions
    ```
+
 2. [ ] Destroy all Terraform-managed infrastructure:
+
    ```bash
    cd infra/terraform && terraform destroy
    ```
+
 3. [ ] Confirm in the AWS Console:
    - S3: No buckets remain.
    - IAM: Pipeline roles/policies removed.
