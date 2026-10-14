@@ -28,7 +28,7 @@
 | `_raw_page` | `int32` | 1-indexed source PDF page number where table was extracted (`17`). |
 | `_raw_row` | `int32` | 0-indexed line index of county entry within Table 2.2. |
 | `_raw_sha256` | `string` | SHA-256 integrity hash of source PDF. |
-| `_retrieved_at` | `timestamp[us, UTC]`| Timestamp when raw PDF was ingested into lakehouse. |
+| `_retrieved_at` | `timestamp[us, UTC]` | Timestamp when raw PDF was ingested into lakehouse. |
 | `_source_last_updated` | `date32` | null (PDF has no machine-readable update timestamp). |
 | `_pipeline_version` | `string` | Package version of `kenya-lakehouse`. |
 | `_git_sha` | `string` | Git commit hash at build time. |

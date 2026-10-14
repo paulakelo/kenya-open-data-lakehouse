@@ -7,7 +7,7 @@ This document is the repository's single source of truth for completed milestone
 ## Milestone Summary
 
 | Milestone | Status | Key Deliverable | Evidence / Verification |
-|---|---|---|---|
+| :--- | :--- | :--- | :--- |
 | **M1: Foundation** | Done | Repo setup, tooling, settings, CLI skeleton | `make check` (ruff, mypy strict, pytest) |
 | **M2: World Bank Raw** | Done | HTTP ingestion with retry/backoff, manifest, raw storage | `lakehouse ingest worldbank_kenya_indicators` |
 | **M3: World Bank Bronze** | Done | Data contract engine, Parquet conversion, lineage tracking | `lakehouse bronze worldbank_kenya_indicators` |
@@ -21,6 +21,7 @@ This document is the repository's single source of truth for completed milestone
 ## Milestone Details
 
 ### Milestone 1: Project Foundation
+
 - **Done:**
   - Configured Python 3.11+ environment with `uv`, `ruff`, `mypy --strict`, and `pytest`.
   - Implemented `pydantic-settings` based configuration (`LAKE_ROOT` dynamic root).
@@ -33,6 +34,7 @@ This document is the repository's single source of truth for completed milestone
 ---
 
 ### Milestone 2: World Bank API Ingestion (Raw Layer)
+
 - **Done:**
   - Implemented shared HTTP retry/backoff client (`tenacity` + `httpx`) handling 429/5xx status codes and transport faults.
   - Implemented raw run manifest writer (`manifest.json` recording URL, SHA-256, UTC timestamp, HTTP metadata).
@@ -45,6 +47,7 @@ This document is the repository's single source of truth for completed milestone
 ---
 
 ### Milestone 3: World Bank Bronze Layer & Contract Engine
+
 - **Done:**
   - Implemented data contract parser and validator (`validate_table` checking types, nullability, primary key uniqueness, row bounds, int ranges).
   - Implemented atomic directory writes (`staged_dir`) to prevent partial artifacts on failure.
@@ -58,6 +61,7 @@ This document is the repository's single source of truth for completed milestone
 ---
 
 ### Milestone 4: geoBoundaries Raw & Spatial Bronze Layer
+
 - **Done:**
   - Implemented geoBoundaries API ingestion for Kenya ADM1 (47 counties).
   - Extended contract engine with `SpatialSpec` (geometry types, CRS EPSG:4326, coordinate bounds, zero-tolerance polygon validity, topological boundary overlap checks using STRtree).
@@ -70,6 +74,7 @@ This document is the repository's single source of truth for completed milestone
 ---
 
 ### Milestone 5: Manual File Ingestion Framework
+
 - **Done:**
   - Implemented `ManualFileConfig` discriminated union member in dataset configuration.
   - Added `--file <path>` CLI option to `lakehouse ingest`.
@@ -83,6 +88,7 @@ This document is the repository's single source of truth for completed milestone
 ---
 
 ### Milestone 6: Census County-Population Bronze + First County Crosswalk
+
 - **Done:**
   - Probed real KNBS Census 2019 Vol. I PDF to identify Table 2.2 (`Distribution of Population by Sex and County`) anchored on page 17.
   - Handled PDF typography quirks (embedded dot-leaders, intra-number whitespace, coordinate-based word segmentation by `x1` boundaries).

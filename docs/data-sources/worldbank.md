@@ -49,7 +49,7 @@ Both indicators are served under the standard World Bank CC BY 4.0 terms. Neithe
 indicator metadata contains a third-party license override. The attribution string
 used in our config:
 
-```
+```text
 The World Bank: World Development Indicators: United Nations Population Division and other sources (see indicator metadata)
 ```
 
