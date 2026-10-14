@@ -40,6 +40,35 @@ def main(argv: list[str] | None = None) -> int:
         help="Atomically write silver/crosswalk/county_crosswalk.parquet and manifest",
     )
 
+    migrate_p = sub.add_parser("db-migrate", help="Run pending PostgreSQL serving migrations")
+    migrate_p.add_argument(
+        "--db-url",
+        default=None,
+        help="Target PostgreSQL connection URL (defaults to DATABASE_URL)",
+    )
+    migrate_p.add_argument(
+        "--dir",
+        type=Path,
+        default=Path("db/migrations"),
+        help="Path to migrations directory",
+    )
+
+    load_p = sub.add_parser(
+        "serve-load",
+        help="Load Gold Parquet models into PostgreSQL serving layer",
+    )
+    load_p.add_argument(
+        "--db-url",
+        default=None,
+        help="Target PostgreSQL connection URL (defaults to LOADER_DATABASE_URL or DATABASE_URL)",
+    )
+    load_p.add_argument(
+        "--gold-dir",
+        type=Path,
+        default=None,
+        help="Path to Gold Parquet directory (defaults to $LAKE_ROOT/gold)",
+    )
+
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -74,6 +103,40 @@ def main(argv: list[str] | None = None) -> int:
                 )
             print("-" * 64)
             print(f"Successfully matched all {len(matches)} counties 1-to-1.")
+            return 0
+
+        if args.command == "db-migrate":
+            from kenya_lakehouse.serving.migrate import apply_migrations
+
+            db_url = args.db_url or settings.database_url
+            if not db_url:
+                log.error("No database URL provided. Set DATABASE_URL or pass --db-url.")
+                return 1
+            applied = apply_migrations(db_url, args.dir)
+            if applied:
+                print(f"Applied {len(applied)} migrations:")
+                for migration_name in applied:
+                    print(f"  - {migration_name}")
+            else:
+                print("No pending migrations. Database is up to date.")
+            return 0
+
+        if args.command == "serve-load":
+            from kenya_lakehouse.serving.loader import load_gold_to_postgres
+
+            db_url = args.db_url or settings.loader_database_url or settings.database_url
+            if not db_url:
+                log.error("No database URL provided. Set LOADER_DATABASE_URL or pass --db-url.")
+                return 1
+            results = load_gold_to_postgres(
+                db_url, gold_dir=args.gold_dir, lake_root=settings.lake_root
+            )
+            print(f"{'Table':<30} {'Loaded Rows':>12}")
+            print("-" * 44)
+            for tbl, rows in results.items():
+                print(f"serving.{tbl:<22} {rows:>12,}")
+            print("-" * 44)
+            print(f"Successfully loaded and swapped {len(results)} tables into PostgreSQL.")
             return 0
 
         cfg = load_dataset_config(args.dataset, settings.config_dir)
