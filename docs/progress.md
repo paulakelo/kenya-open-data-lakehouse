@@ -14,7 +14,8 @@ This document is the repository's single source of truth for completed milestone
 | **M4: geoBoundaries Raw & Bronze** | Done | GeoBoundaries API client, GeoParquet spatial contract validation | `lakehouse ingest/bronze geoboundaries_kenya_adm1` |
 | **M5: Manual File Ingestion** | Done | Generic `ManualFileConfig`, `--file` flag, magic bytes, SHA-256 fingerprint | `lakehouse ingest knbs_census2019_vol1 --file <path>` |
 | **M6: Census Bronze & County Crosswalk** | Done | Table 2.2 extraction, `sum_equals` contract, national reconciliation, crosswalk CLI | `lakehouse bronze knbs_census2019_vol1`, `lakehouse crosswalk` |
-| **M7: Gross County Product (GCP) 2025 Raw & Bronze** | Pending | KNBS GCP 2025 manual ingestion + bronze transformation | Upcoming |
+| **M7: Gross County Product (GCP) 2025 Raw & Bronze** | Done | Table 8 extraction (wide), reconciliation tolerance, manifest metadata | `lakehouse ingest/bronze knbs_gcp2025` |
+| **M8: Silver Conformed Layer** | Pending | Conformed schema, unpivoting GCP series, crosswalk integration | Upcoming |
 
 ---
 
@@ -112,9 +113,32 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 7: Gross County Product (GCP) 2025 Raw & Bronze
+
+- **Done:**
+  - Ingested KNBS Gross County Product 2025 PDF (`2025-Gross-County-Product.pdf`) via `manual_file` ingestion with pinned SHA-256 `412af7c153b065b0e94cd74124274b12fade03554ccccad6ee50789b23661c2c`.
+  - Probed document structure across 72 pages and selected primary table: Table 8 (`Gross County Product at Current Prices+, 2020–2024`) in KSh Million across PDF pages 32–33.
+  - Handled multi-page continuation, repeated headers, two-line wrapped county name (`ELGEYO/ MARAKWET`), and uppercase county naming.
+  - Formulated wide bronze schema preserving printed shape (`gcp_2020` to `gcp_2024`) with explicit year suffixes.
+  - Verified national reconciliation against printed total row with max $\pm 2$ KSh Million discrepancy, justified by independent rounding of 47 county summands (tolerance: 3).
+  - Extended `BronzeManifest` to record `edition: "2025"`, `units: "KSh Million"`, `price_basis: "current"`, and `national_totals`.
+  - Verified all 47 county names resolve through existing crosswalk using normalized alias mapping.
+  - Added 8 synthetic unit tests in `tests/unit/test_gcp_bronze.py` and documentation in `docs/data-dictionary/gcp_county.md` and `docs/data-sources/knbs.md`.
+- **Evidence:**
+  - `make check`: 96 unit tests passing, ruff formatted, mypy strict clean.
+  - Bronze run: `built: 47 rows -> data/bronze/knbs/knbs_gcp2025/raw_run=20261014T100805Z` and second run `exists: 47 rows`.
+  - DuckDB query: 47 rows with county sums matching printed totals within rounding tolerance.
+  - Manifest: `_bronze_manifest.json` with edition, units, price basis, and national totals.
+  - Deliberate negative test (`row_count: {min: 48, max: 48}`): loud `ContractViolation` with atomic rollback (writes nothing).
+- **Decisions:**
+  - Selected Table 8 (nominal GCP) as canonical baseline economic dataset; rejected per capita as a separate Bronze table since it is derived and can be modeled analytically in Gold/Silver.
+  - Normalized alias lookup in crosswalk allows case-insensitive matching across datasets without duplicating uppercase entries in `county_aliases.yaml`.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 7 Prerequisites:**
-   - Ingest KNBS Gross County Product (GCP) 2025 report manually via M5 manual ingestion.
-   - Probe the GCP report PDF structure for county economic indicators.
-   - Implement GCP Bronze layer and data contracts.
+1. **Milestone 8: Silver Layer (Conformed & Modeled):**
+   - Design conformed data model merging demographic indicators (World Bank & Census), spatial boundaries (geoBoundaries), and economic activity (GCP).
+   - Unpivot wide GCP series into normalized time-series rows.
+   - Establish Silver table schemas and cross-dataset integrity contracts.

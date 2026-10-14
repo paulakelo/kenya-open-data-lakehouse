@@ -107,3 +107,14 @@ def test_missing_required_column_raises_error() -> None:
     _, geo_t = _make_tables([], [("Mombasa", "KE-01", "ID1")])
     with pytest.raises(CrosswalkError, match="Census table missing required column: 'total'"):
         match_counties(bad_census, geo_t, {})
+
+
+def test_uppercase_county_names_match_canonical() -> None:
+    census_t, geo_t = _make_tables(
+        [("NAIROBI CITY", 4000), ("MOMBASA", 1000), ("THARAKA-NITHI", 300)],
+        [("Nairobi", "KE-47", "ID47"), ("Mombasa", "KE-01", "ID1"), ("Tharaka", "KE-41", "ID41")],
+    )
+    aliases = {"Nairobi City": "Nairobi", "Tharaka-Nithi": "Tharaka"}
+    matches = match_counties(census_t, geo_t, aliases)
+    assert len(matches) == 3
+    assert {m.canonical_name for m in matches} == {"Nairobi", "Mombasa", "Tharaka"}

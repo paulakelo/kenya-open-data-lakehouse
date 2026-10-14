@@ -2,7 +2,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal, Protocol, assert_never
+from typing import Any, Literal, Protocol, assert_never
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -22,7 +22,12 @@ from kenya_lakehouse.metadata.manifest import (
     current_git_sha,
     pipeline_version,
 )
-from kenya_lakehouse.transformation import census_bronze, geoboundaries_bronze, worldbank_bronze
+from kenya_lakehouse.transformation import (
+    census_bronze,
+    gcp_bronze,
+    geoboundaries_bronze,
+    worldbank_bronze,
+)
 from kenya_lakehouse.validation.contract import (
     Contract,
     ContractViolation,
@@ -54,7 +59,11 @@ class Builder(Protocol):
         *,
         pipeline_version: str,
         git_sha: str | None,
-    ) -> tuple[pa.Table, date | None] | tuple[pa.Table, date | None, list[str], int]: ...
+    ) -> (
+        tuple[pa.Table, date | None]
+        | tuple[pa.Table, date | None, list[str], int | None]
+        | tuple[pa.Table, date | None, list[str], int | None, dict[str, Any]]
+    ): ...
 
 
 def _builder_for(cfg: AnyDatasetConfig) -> Builder:
@@ -65,6 +74,7 @@ def _builder_for(cfg: AnyDatasetConfig) -> Builder:
     if isinstance(cfg, ManualFileConfig):
         builders: dict[str, Builder] = {
             "knbs_census2019_vol1": census_bronze.build_table,
+            "knbs_gcp2025": gcp_bronze.build_table,
         }
         if cfg.name in builders:
             return builders[cfg.name]
@@ -109,8 +119,19 @@ def build_bronze(
     )
     extra_failures: list[str] = []
     national_total: int | None = None
+    edition: str | None = None
+    units: str | None = None
+    price_basis: str | None = None
+    national_totals: dict[str, int] | None = None
+
     if len(builder_res) == 4:
         table, source_last_updated, extra_failures, national_total = builder_res
+    elif len(builder_res) == 5:
+        table, source_last_updated, extra_failures, national_total, extra_meta = builder_res
+        edition = extra_meta.get("edition")
+        units = extra_meta.get("units")
+        price_basis = extra_meta.get("price_basis")
+        national_totals = extra_meta.get("national_totals")
     else:
         table, source_last_updated = builder_res
 
@@ -142,6 +163,10 @@ def build_bronze(
             git_sha=sha,
             built_at=now,
             national_total=national_total,
+            edition=edition,
+            units=units,
+            price_basis=price_basis,
+            national_totals=national_totals,
         )
         (tmp / "_bronze_manifest.json").write_text(bronze_manifest.model_dump_json(indent=2))
 

@@ -73,6 +73,7 @@ def match_counties(
         geo_by_norm[norm_geo] = (s_name, s_iso, s_id)
 
     # 2. Match Census rows
+    norm_aliases = {normalize_name(k): v for k, v in aliases.items()}
     matches: list[CountyMatch] = []
     matched_geo_keys: set[str] = set()
     unmatched_census: list[str] = []
@@ -81,7 +82,7 @@ def match_counties(
     for r in census_table.to_pylist():
         raw_name = str(r["county_name"])
         pop_total = int(r["total"])
-        target_name = aliases.get(raw_name, raw_name)
+        target_name = norm_aliases.get(normalize_name(raw_name), raw_name)
         norm_target = normalize_name(target_name)
 
         if norm_target not in geo_by_norm:

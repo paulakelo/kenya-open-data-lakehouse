@@ -65,3 +65,46 @@ KNBS has no confirmed open license and restricts automated access (e.g. web scra
 - **Table 2.5 (Pages 22–30):**
   *Title:* `Distribution of Population by Sex and Sub-County`
   *Rejection Reason:* Sub-county administrative grain across 9 continuation pages; exceeds the ADM1 county boundary scope.
+
+---
+
+# Kenya National Bureau of Statistics (KNBS) – Gross County Product 2025
+
+## Overview
+
+The **Gross County Product (GCP) 2025** report is the fifth edition in the KNBS GCP series, published in December 2025. It provides economic measurements across Kenya's 47 counties for the five-year period 2020 to 2024.
+
+## Dataset Details
+
+- **Dataset Name:** `knbs_gcp2025`
+- **Source URL:** `https://www.knbs.or.ke/wp-content/uploads/2025/12/2025-Gross-County-Product.pdf`
+- **Portal URL:** `https://www.knbs.or.ke/gross-county-product/`
+- **Filename:** `2025-Gross-County-Product.pdf`
+- **Edition:** `2025`
+- **License Status:** `UNVERIFIED: no open license found; KNBS terms not confirmed. Do not redistribute.`
+- **Required Attribution:** `Kenya National Bureau of Statistics: Gross County Product 2025 (December 2025)`
+
+## Table Selection & Comparative Analysis
+
+### Selected Primary Table
+
+- **Title:** `Table 8: Gross County Product at Current Prices+, 2020–2024`
+- **Location:** PDF pages 32–33 (printed pages 18–19)
+- **Scope & Grain:** County-level nominal Gross County Product (47 counties) across 5 years (2020–2024) in KSh Million, followed by a printed national total row.
+- **Selection Rationale:** Nominal GCP in KSh Million is the authoritative headline economic indicator at the county level, directly reconcilable against the printed national total.
+
+### Alternative Tables Examined & Reason for Rejection
+
+- **Table 9 (PDF pages 34–35, printed pages 20–21):**
+  *Title:* `County Contribution to Gross Value Added+, 2020–2024`
+  *Rejection Reason:* Normalized percentage shares (%) of national GVA. Can be derived analytically downstream from nominal GCP.
+- **Table 10 (PDF pages 44–45, printed pages 30–31):**
+  *Title:* `Gross County Product at Constant 2016 Prices+, 2020–2024`
+  *Rejection Reason:* Real GCP deflated using national-level implicit deflators (2016 base). Valuable for growth rate analysis, but secondary to headline nominal production in the baseline Bronze layer.
+- **Annexe IV (PDF pages 59–60, printed pages 45–46):**
+  *Title:* `Annexe IV: GCP Per Capita+, 2020–2024`
+  *Rejection Reason:* Derived indicator (`nominal GCP / projected county population`) in KSh. Lacks an additive national total row for contract validation. Can be computed with higher precision downstream by combining GCP Bronze and Census Bronze.
+- **Annexes I–III (PDF pages 52–58, printed pages 38–44):**
+  *Title:* `Annexes I - III: GVA at Current Prices by County and Industry`
+  *Rejection Reason:* Multi-industry sectoral breakdowns across 20+ economic sectors for individual years. Exceeds the county x year aggregate headline scope for this milestone.
+

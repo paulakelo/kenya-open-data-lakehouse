@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 ARROW_TYPES: dict[str, pa.DataType] = {
     "string": pa.string(),
     "int32": pa.int32(),
+    "int64": pa.int64(),
     "float64": pa.float64(),
     "binary": pa.binary(),
 }
@@ -17,7 +18,7 @@ ARROW_TYPES: dict[str, pa.DataType] = {
 
 class ColumnSpec(BaseModel):
     name: str
-    type: Literal["string", "int32", "float64", "binary"]
+    type: Literal["string", "int32", "int64", "float64", "binary"]
     nullable: bool
 
 
