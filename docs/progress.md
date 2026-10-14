@@ -16,7 +16,8 @@ This document is the repository's single source of truth for completed milestone
 | **M6: Census Bronze & County Crosswalk** | Done | Table 2.2 extraction, `sum_equals` contract, national reconciliation, crosswalk CLI | `lakehouse bronze knbs_census2019_vol1`, `lakehouse crosswalk` |
 | **M7: Gross County Product (GCP) 2025 Raw & Bronze** | Done | Table 8 extraction (wide), reconciliation tolerance, manifest metadata | `lakehouse ingest/bronze knbs_gcp2025` |
 | **M7.5: GitHub Actions CI** | Done | Multi-version matrix CI, setup-uv caching, Dependabot, zero-network tests, ADR | GitHub Actions workflow runs, `make check` |
-| **M8: Silver Conformed Layer** | Pending | Conformed schema, unpivoting GCP series, crosswalk integration | Upcoming |
+| **M8: dbt Silver & Gold in DuckDB** | Done | dbt models (Silver/Gold), 60 data tests, CI synthetic lake, Parquet exports | `make check` (PASS=60), `make dbt-build`, DuckDB queries |
+| **M9: PostgreSQL Serving Layer** | Pending | Relational serving schema, automated loading from Gold Parquet, indexed queries | Upcoming |
 
 ---
 
@@ -154,9 +155,55 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 8: dbt Silver & Gold Modeling in DuckDB
+
+- **Done:**
+  - **Single Source of Truth Crosswalk**: Extended `lakehouse crosswalk --write` to atomically write `$LAKE_ROOT/silver/crosswalk/county_crosswalk.parquet` and `_crosswalk_manifest.json`. Python owns parsing and crosswalk resolution; dbt purely reads conformed mappings.
+  - **dbt-duckdb Setup**: Added `dbt-core>=1.12.0` and `dbt-duckdb>=1.11.0` in dev dependency group. Configured `dbt/dbt_project.yml` and `dbt/profiles.yml` with external Parquet materializations into `$LAKE_ROOT/silver/` and `$LAKE_ROOT/gold/`.
+  - **Dynamic Bronze Macro**: Built `latest_bronze.sql` to select `max(raw_run)` partition per bronze dataset dynamically.
+  - **Silver Staging Models (4)**:
+    - `stg_geoboundaries_county`: ADM1 county administrative boundaries, preserving WKB binary BLOB (zero DuckDB spatial extension dependency required at runtime).
+    - `stg_census_county_population`: 2019 Census Table 2.2 joined to crosswalk, deduped on `county_iso`.
+    - `stg_gcp_county`: Unpivots 2020–2024 wide GCP into long format (`county_iso`, `year`, `gcp_amount_ksh_million`, `price_basis='current'`, `units='KSh Million'`).
+    - `stg_worldbank_indicators`: Kenya national macro-demographic indicators from World Bank.
+  - **Gold Dimensional Models & Mart (5)**:
+    - `dim_county`: 47 counties with primary key `county_iso`, canonical name, source spellings, and WKB boundary geometry.
+    - `fact_county_population`: 47 rows of 2019 census population by sex (male, female, intersex, total).
+    - `fact_county_gcp`: 235 rows (47 counties $\times$ 5 years: 2020–2024) of nominal GCP in KSh Million.
+    - `fact_national_indicator`: National macro indicators from World Bank.
+    - `mart_county_profile`: Wide county profile joining `dim_county`, `fact_county_population` (`population_2019`), and pivoted GCP (`gcp_2020_ksh_million` ... `gcp_2024_ksh_million`). Never computes silent cross-year ratios.
+  - **Comprehensive Data Tests (51 data tests, 9 models = 60 total)**:
+    - Generic tests: `unique`, `not_null`, `accepted_values`, foreign key `relationships` referencing `dim_county(county_iso)`.
+    - Singular tests:
+      - `assert_dim_county_has_47_rows.sql`: Verifies exactly 47 counties.
+      - `assert_all_counties_in_facts.sql`: Verifies all 47 counties exist in both population and GCP fact tables.
+      - `assert_census_reconciles_with_manifest.sql`: Asserts `sum(total_population) == 47564296`.
+      - `assert_gcp_2024_reconciles_with_manifest.sql`: Asserts `abs(sum(gcp_amount_ksh_million) - 14968094) <= 2`.
+  - **Data Dictionaries**: Created complete column-level documentation in `docs/data-dictionary/` for `dim_county`, `fact_county_population`, `fact_county_gcp`, `fact_national_indicator`, and `mart_county_profile`.
+  - **CI-Safe Synthetic Lakehouse**:
+    - Created `scripts/create_synthetic_fixtures.py` to generate a hermetic synthetic bronze lake with zero proprietary or real KNBS PDFs.
+    - Added `make dbt-ci` target, integrated into `make check`, running full dbt build and tests in CI.
+- **Evidence:**
+  - `make check`: PASS=60 in dbt, 96 unit tests passing, ruff formatted/linted, strict mypy green.
+  - `make dbt-build`: PASS=60 on real data lakehouse.
+  - DuckDB spot queries verified:
+    - `dim_county`: exactly 47 counties.
+    - `fact_county_population`: total population = 47,564,296.
+    - `fact_county_gcp`: 235 rows (47 counties $\times$ 5 years), 2024 total = 14,968,095 KSh Million.
+    - Top 5 counties by 2024 GCP: Nairobi (4,105,576 M), Kiambu (819,834 M), Nakuru (771,775 M), Mombasa (711,088 M), Meru (525,775 M).
+  - Deliberate negative test demonstrated: Slicing 1 row off synthetic census bronze caused loud failures in `assert_census_reconciles_with_manifest` and `assert_all_counties_in_facts`, automatically skipping downstream marts. Restoring via `make dbt-ci` returned to PASS=60.
+- **Decisions:**
+  - Python owns parsing and crosswalk; dbt owns SQL modeling.
+  - Geometry as WKB BLOB: zero external runtime extension dependencies (`INSTALL spatial` / `LOAD spatial` avoided in pipelines). DuckDB natively reads GeoParquet binary geometry and preserves it as standard WKB.
+  - Strict temporal column naming: `population_2019`, `gcp_2020_ksh_million` ... `gcp_2024_ksh_million` to prevent silent cross-year per-capita miscomputations.
+  - External Parquet files in `$LAKE_ROOT/silver` and `$LAKE_ROOT/gold`: dbt models write directly to Parquet files, allowing lakehouse engines to query them.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 8: Silver Layer (Conformed & Modeled):**
-   - Design conformed data model merging demographic indicators (World Bank & Census), spatial boundaries (geoBoundaries), and economic activity (GCP).
-   - Unpivot wide GCP series into normalized time-series rows.
-   - Establish Silver table schemas and cross-dataset integrity contracts.
+1. **Milestone 9: PostgreSQL Serving Layer:**
+   - Design serving schema in PostgreSQL matching Gold dimensional model (`dim_county`, `fact_county_population`, `fact_county_gcp`, `fact_national_indicator`, `mart_county_profile`).
+   - Implement automated ingestion script/pipeline loading Gold Parquet directly into PostgreSQL.
+   - Establish indexation and query benchmarks.
+

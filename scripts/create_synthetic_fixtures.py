@@ -14,7 +14,6 @@ def generate_synthetic_lake(target_dir: Path) -> None:
     # Load canonical aliases to know county names
     from kenya_lakehouse.transformation.county_crosswalk import (
         load_aliases,
-        normalize_name,
     )
 
     alias_map = load_aliases(Path("configs/crosswalks/county_aliases.yaml"))
@@ -22,13 +21,53 @@ def generate_synthetic_lake(target_dir: Path) -> None:
 
     # 47 Kenyan county names
     canonical_names = [
-        "Baringo", "Bomet", "Bungoma", "Busia", "Elgeyo-Marakwet", "Embu", "Garissa",
-        "Homa Bay", "Isiolo", "Kajiado", "Kakamega", "Kericho", "Kiambu", "Kilifi",
-        "Kirinyaga", "Kisii", "Kisumu", "Kitui", "Kwale", "Laikipia", "Lamu",
-        "Machakos", "Makueni", "Mandera", "Marsabit", "Meru", "Migori", "Mombasa",
-        "Murang'a", "Nairobi", "Nakuru", "Nandi", "Narok", "Nyamira", "Nyandarua",
-        "Nyeri", "Samburu", "Siaya", "Taita Taveta", "Tana River", "Tharaka",
-        "Trans Nzoia", "Turkana", "Uasin Gishu", "Vihiga", "Wajir", "West Pokot",
+        "Baringo",
+        "Bomet",
+        "Bungoma",
+        "Busia",
+        "Elgeyo-Marakwet",
+        "Embu",
+        "Garissa",
+        "Homa Bay",
+        "Isiolo",
+        "Kajiado",
+        "Kakamega",
+        "Kericho",
+        "Kiambu",
+        "Kilifi",
+        "Kirinyaga",
+        "Kisii",
+        "Kisumu",
+        "Kitui",
+        "Kwale",
+        "Laikipia",
+        "Lamu",
+        "Machakos",
+        "Makueni",
+        "Mandera",
+        "Marsabit",
+        "Meru",
+        "Migori",
+        "Mombasa",
+        "Murang'a",
+        "Nairobi",
+        "Nakuru",
+        "Nandi",
+        "Narok",
+        "Nyamira",
+        "Nyandarua",
+        "Nyeri",
+        "Samburu",
+        "Siaya",
+        "Taita Taveta",
+        "Tana River",
+        "Tharaka",
+        "Trans Nzoia",
+        "Turkana",
+        "Uasin Gishu",
+        "Vihiga",
+        "Wajir",
+        "West Pokot",
     ]
 
     # Minimal polygon WKB
@@ -39,22 +78,24 @@ def generate_synthetic_lake(target_dir: Path) -> None:
     geo_rows = []
     for idx, name in enumerate(canonical_names, start=1):
         iso = f"KE-{idx:02d}"
-        geo_rows.append({
-            "shape_name": name,
-            "shape_iso": iso,
-            "shape_id": f"SYN-{iso}",
-            "shape_group": "KEN",
-            "shape_type": "ADM1",
-            "geometry": dummy_poly,
-            "_source": "geoboundaries",
-            "_dataset": "geoboundaries_kenya_adm1",
-            "_raw_run": run_ts,
-            "_raw_file": "geoBoundaries-KEN-ADM1.geojson",
-            "_raw_sha256": "dummy",
-            "_retrieved_at": "2026-10-14T00:00:00Z",
-            "_pipeline_version": "0.1.0",
-            "_git_sha": "dummy",
-        })
+        geo_rows.append(
+            {
+                "shape_name": name,
+                "shape_iso": iso,
+                "shape_id": f"SYN-{iso}",
+                "shape_group": "KEN",
+                "shape_type": "ADM1",
+                "geometry": dummy_poly,
+                "_source": "geoboundaries",
+                "_dataset": "geoboundaries_kenya_adm1",
+                "_raw_run": run_ts,
+                "_raw_file": "geoBoundaries-KEN-ADM1.geojson",
+                "_raw_sha256": "dummy",
+                "_retrieved_at": "2026-10-14T00:00:00Z",
+                "_pipeline_version": "0.1.0",
+                "_git_sha": "dummy",
+            }
+        )
     geo_tbl = pa.Table.from_pylist(geo_rows)
     pq.write_table(geo_tbl, geo_dir / "part-0.parquet")
 
@@ -71,23 +112,25 @@ def generate_synthetic_lake(target_dir: Path) -> None:
         pop = base_pop + (remainder if idx == 1 else 0)
         male = pop // 2
         female = pop - male
-        census_rows.append({
-            "county_name": census_name,
-            "male": male,
-            "female": female,
-            "intersex": 0,
-            "total": pop,
-            "_source": "knbs",
-            "_dataset": "knbs_census2019_vol1",
-            "_raw_run": run_ts,
-            "_raw_file": "2019-census-volume-1.pdf",
-            "_raw_page": 17,
-            "_raw_row": idx,
-            "_raw_sha256": "dummy",
-            "_retrieved_at": "2026-10-14T00:00:00Z",
-            "_pipeline_version": "0.1.0",
-            "_git_sha": "dummy",
-        })
+        census_rows.append(
+            {
+                "county_name": census_name,
+                "male": male,
+                "female": female,
+                "intersex": 0,
+                "total": pop,
+                "_source": "knbs",
+                "_dataset": "knbs_census2019_vol1",
+                "_raw_run": run_ts,
+                "_raw_file": "2019-census-volume-1.pdf",
+                "_raw_page": 17,
+                "_raw_row": idx,
+                "_raw_sha256": "dummy",
+                "_retrieved_at": "2026-10-14T00:00:00Z",
+                "_pipeline_version": "0.1.0",
+                "_git_sha": "dummy",
+            }
+        )
     census_tbl = pa.Table.from_pylist(census_rows)
     pq.write_table(census_tbl, census_dir / "part-0.parquet")
 
@@ -104,24 +147,26 @@ def generate_synthetic_lake(target_dir: Path) -> None:
         gcp_name = rev_aliases.get(name, name).upper()
         if gcp_name == "ELGEYO/MARAKWET":
             gcp_name = "ELGEYO/ MARAKWET"
-        gcp_rows.append({
-            "county_name": gcp_name,
-            "gcp_2020": gcp_year_bases[2020] + (gcp_year_rems[2020] if idx == 1 else 0),
-            "gcp_2021": gcp_year_bases[2021] + (gcp_year_rems[2021] if idx == 1 else 0),
-            "gcp_2022": gcp_year_bases[2022] + (gcp_year_rems[2022] if idx == 1 else 0),
-            "gcp_2023": gcp_year_bases[2023] + (gcp_year_rems[2023] if idx == 1 else 0),
-            "gcp_2024": gcp_year_bases[2024] + (gcp_year_rems[2024] if idx == 1 else 0),
-            "_source": "knbs",
-            "_dataset": "knbs_gcp2025",
-            "_raw_run": run_ts,
-            "_raw_file": "2025-Gross-County-Product.pdf",
-            "_raw_page": 32,
-            "_raw_row": idx,
-            "_raw_sha256": "dummy",
-            "_retrieved_at": "2026-10-14T00:00:00Z",
-            "_pipeline_version": "0.1.0",
-            "_git_sha": "dummy",
-        })
+        gcp_rows.append(
+            {
+                "county_name": gcp_name,
+                "gcp_2020": gcp_year_bases[2020] + (gcp_year_rems[2020] if idx == 1 else 0),
+                "gcp_2021": gcp_year_bases[2021] + (gcp_year_rems[2021] if idx == 1 else 0),
+                "gcp_2022": gcp_year_bases[2022] + (gcp_year_rems[2022] if idx == 1 else 0),
+                "gcp_2023": gcp_year_bases[2023] + (gcp_year_rems[2023] if idx == 1 else 0),
+                "gcp_2024": gcp_year_bases[2024] + (gcp_year_rems[2024] if idx == 1 else 0),
+                "_source": "knbs",
+                "_dataset": "knbs_gcp2025",
+                "_raw_run": run_ts,
+                "_raw_file": "2025-Gross-County-Product.pdf",
+                "_raw_page": 32,
+                "_raw_row": idx,
+                "_raw_sha256": "dummy",
+                "_retrieved_at": "2026-10-14T00:00:00Z",
+                "_pipeline_version": "0.1.0",
+                "_git_sha": "dummy",
+            }
+        )
     gcp_tbl = pa.Table.from_pylist(gcp_rows)
     pq.write_table(gcp_tbl, gcp_dir / "part-0.parquet")
 
