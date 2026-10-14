@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: dim_county
+    description: "Conformed county dimension table containing canonical names, ISO codes, source spellings, and boundaries"
+    columns:
+      - name: county_iso
+        description: "Primary key: ISO 3166-2:KE county code (KE-01 to KE-47)"
+        tests:
+          - unique
+          - not_null
+      - name: county_name
+        description: "Canonical county name matching geoBoundaries"
+        tests:
+          - unique
+          - not_null
+      - name: shape_id
+        description: "geoBoundaries internal shape identifier"
+        tests:
+          - not_null
+      - name: census_county_name
+        description: "Exact county name as printed in KNBS 2019 Census"
+        tests:
+          - not_null
+      - name: gcp_county_name
+        description: "Exact county name as printed in KNBS GCP 2025"
+        tests:
+          - not_null
+      - name: geometry
+        description: "WKB binary geometry of county boundary"
+        tests:
+          - not_null
+
+  - name: fact_county_population
+    description: "County-level population census figures from KNBS 2019 Census Volume I Table 2.2"
+    columns:
+      - name: county_iso
+        description: "Foreign key to dim_county.county_iso"
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: county_iso
+      - name: census_year
+        description: "Census year (2019)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2019]
+      - name: total_population
+        description: "Total county population"
+        tests:
+          - not_null
+
+  - name: fact_county_gcp
+    description: "Normalized time-series of Gross County Product (2020-2024) from KNBS GCP 2025 Table 8"
+    columns:
+      - name: county_iso
+        description: "Foreign key to dim_county.county_iso"
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: county_iso
+      - name: year
+        description: "Calendar year (2020 to 2024)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2020, 2021, 2022, 2023, 2024]
+      - name: gcp_amount_ksh_million
+        description: "Nominal GCP in KSh Million"
+        tests:
+          - not_null
+      - name: units
+        description: "Unit of measurement"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['KSh Million']
+      - name: price_basis
+        description: "Price valuation basis"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['current']
+
+  - name: fact_national_indicator
+    description: "National-level macroeconomic and demographic indicators for Kenya from the World Bank API"
+    columns:
+      - name: indicator_id
+        description: "World Bank indicator code"
+        tests:
+          - not_null
+      - name: year
+        description: "Observation calendar year"
+        tests:
+          - not_null
+      - name: indicator_value
+        description: "Recorded indicator value"
+        tests:
+          - not_null
+
+  - name: mart_county_profile
+    description: "Wide analytical county profile joining demographics and economics with explicit year-labeled columns"
+    columns:
+      - name: county_iso
+        description: "Primary key: ISO 3166-2:KE county code"
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: county_iso
+      - name: county_name
+        description: "Canonical county name"
+        tests:
+          - unique
+          - not_null
+      - name: population_2019
+        description: "Total county population in 2019 census"
+        tests:
+          - not_null
+      - name: gcp_2020_ksh_million
+        description: "2020 nominal GCP in KSh Million"
+        tests:
+          - not_null
+      - name: gcp_2024_ksh_million
+        description: "2024 nominal GCP in KSh Million"
+        tests:
+          - not_null
