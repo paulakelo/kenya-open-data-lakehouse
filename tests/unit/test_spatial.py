@@ -46,3 +46,26 @@ def test_z_coordinates_flagged():
 
 def test_missing_column():
     assert validate_spatial(pa.table({"x": [1]}), SPEC) == ["missing geometry column 'geometry'"]
+
+
+def test_overlapping_geometries_flagged():
+    overlapping_box = shapely.box(36.5, 0.5, 37.5, 1.5)
+    failures = validate_spatial(geom_table(GOOD, overlapping_box), SPEC)
+    assert any("overlapping geometry pairs" in f and "largest" in f for f in failures)
+
+
+def test_edge_touching_geometries_pass():
+    touching_box = shapely.box(37, 0, 38, 1)
+    assert validate_spatial(geom_table(GOOD, touching_box), SPEC) == []
+
+
+def test_geos_exception_in_overlap_handled(monkeypatch):
+    from shapely.errors import GEOSException
+
+    def _failing_inter(*args, **kwargs):
+        raise GEOSException("simulated GEOS failure")
+
+    monkeypatch.setattr(shapely, "intersection", _failing_inter)
+    overlapping_box = shapely.box(36.5, 0.5, 37.5, 1.5)
+    failures = validate_spatial(geom_table(GOOD, overlapping_box), SPEC)
+    assert any("overlap check failed: simulated GEOS failure" in f for f in failures)

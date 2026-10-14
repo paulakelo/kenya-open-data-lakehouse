@@ -19,3 +19,5 @@ spatial:
   geometry_types: [Polygon, MultiPolygon]
   bbox: [33.5, -5.0, 42.5, 5.5]                        # generous box around Kenya
   require_valid: true
+  max_overlap_area: 1.0e-9
+

@@ -38,6 +38,7 @@ class SpatialSpec(BaseModel):
     geometry_types: list[str]
     bbox: tuple[float, float, float, float]  # minx, miny, maxx, maxy
     require_valid: bool = True
+    max_overlap_area: float | None = None
 
 
 class Contract(BaseModel):

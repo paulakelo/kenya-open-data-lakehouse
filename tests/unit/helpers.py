@@ -95,7 +95,7 @@ def geo_feature(
         "shapeType": "ADM1",
     }
     base.update(props)
-    geom = None if null_geometry else (geometry or square(36 + i * 0.1, 0.5))
+    geom = None if null_geometry else (geometry or square(36 + i * 1.5, 0.5))
     return {"type": "Feature", "properties": base, "geometry": geom}
 
 
