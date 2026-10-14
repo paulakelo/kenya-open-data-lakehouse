@@ -39,3 +39,25 @@ KNBS has no confirmed open license and restricts automated access (e.g. web scra
 - **Filename:** `2019-census-volume-1.pdf`
 - **License Status:** `UNVERIFIED: no open license found; KNBS terms not confirmed. Do not redistribute.`
 - **Required Attribution:** `Kenya National Bureau of Statistics: 2019 Kenya Population and Housing Census, Volume I: Population by County and Sub-County (November 2019)`
+
+## Table Selection & Chapter 2 Analysis
+
+### Selected Table
+- **Title:** `Table 2. 2: Distribution of Population by Sex and County`
+- **Page Location:** Page 17 (printed page 7)
+- **Scope & Grain:** Total enumerated population across Kenya at the county grain (47 counties) with columns for Male, Female, Intersex, and Total.
+
+### Alternative Tables Examined & Reason for Rejection
+- **Table 2.1 (Page 15, printed page 5):**
+  *Title:* `Census Indicators at a Glance, 2019`
+  *Rejection Reason:* National-level summary indicators rounded to thousands; lacks county grain.
+- **Table 2.3 (Page 19, printed page 9):**
+  *Title:* `Distribution of Population, Number of Households and Average Household Size by County`
+  *Rejection Reason:* Covers population residing exclusively in conventional households (national total 47,213,282), excluding institutional populations (prisons, hospitals, hotels, outdoor sleepers).
+- **Table 2.4 (Page 20, printed page 10):**
+  *Title:* `Distribution of Population, Land Area and Population Density by County`
+  *Rejection Reason:* Focuses on geographic area and density calculations; does not provide the sex distribution breakdown.
+- **Table 2.5 (Pages 22–30):**
+  *Title:* `Distribution of Population by Sex and Sub-County`
+  *Rejection Reason:* Sub-county administrative grain across 9 continuation pages; exceeds the ADM1 county boundary scope.
+
