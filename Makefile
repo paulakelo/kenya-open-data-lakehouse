@@ -1,4 +1,4 @@
-.PHONY: setup lint typecheck test check dbt-build dbt-test dbt-docs dbt-ci
+.PHONY: setup lint typecheck test check dbt-build dbt-test dbt-docs dbt-ci db-up db-down db-migrate serve-load test-integration
 
 setup:
 	uv sync
@@ -32,5 +32,20 @@ dbt-ci:
 	mkdir -p tests/data/synthetic_lake/silver tests/data/synthetic_lake/gold
 	LAKE_ROOT=tests/data/synthetic_lake uv run lakehouse crosswalk --write
 	LAKE_ROOT=tests/data/synthetic_lake uv run dbt build --project-dir dbt --profiles-dir dbt
+
+db-up:
+	podman-compose up -d
+
+db-down:
+	podman-compose down
+
+db-migrate:
+	uv run lakehouse db-migrate
+
+serve-load:
+	uv run lakehouse serve-load
+
+test-integration:
+	uv run pytest -m "integration"
 
 check: lint typecheck test dbt-ci

@@ -17,7 +17,8 @@ This document is the repository's single source of truth for completed milestone
 | **M7: Gross County Product (GCP) 2025 Raw & Bronze** | Done | Table 8 extraction (wide), reconciliation tolerance, manifest metadata | `lakehouse ingest/bronze knbs_gcp2025` |
 | **M7.5: GitHub Actions CI** | Done | Multi-version matrix CI, setup-uv caching, Dependabot, zero-network tests, ADR | GitHub Actions workflow runs, `make check` |
 | **M8: dbt Silver & Gold in DuckDB** | Done | dbt models (Silver/Gold), 60 data tests, CI synthetic lake, Parquet exports | `make check` (PASS=60), `make dbt-build`, DuckDB queries |
-| **M9: PostgreSQL Serving Layer** | Pending | Relational serving schema, automated loading from Gold Parquet, indexed queries | Upcoming |
+| **M9: PostgreSQL Serving Layer** | Done | Podman/Docker Compose, SQL migrations, atomic swap loader, role security | `make check`, `lakehouse db-migrate`, `lakehouse serve-load`, integration tests |
+| **M10: S3 and Terraform** | Pending | Remote object storage on S3, local equivalent, least-privilege Terraform | Upcoming |
 
 ---
 
@@ -201,10 +202,47 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 9: PostgreSQL Serving Layer
+
+- **Done:**
+  - **Container Setup**: Built `compose.yaml` running `docker.io/library/postgres:17-alpine` on `127.0.0.1:5433` (avoiding local 5432 conflict) with persistent named volume and healthcheck. Verified non-interactive execution with Podman and Docker Compose on Fedora.
+  - **Versioned SQL Migrations**:
+    - `001_create_schema_and_roles.sql`: Schema `serving`, roles `lakehouse_loader` (DML/truncate) and `lakehouse_reader` (SELECT only).
+    - `002_create_serving_tables.sql`: `dim_county` (WKB geometry BLOB, regex ISO check), `fact_county_population` (sex sum check), `fact_county_gcp` (composite PK, range check), `fact_national_indicator` with relational constraints and indexes.
+    - `003_create_serving_views.sql`: Wide analytical serving view `v_county_profile`.
+  - **Lightweight Migration Runner**: Created `src/kenya_lakehouse/serving/migrate.py` tracking applied migrations in `serving.schema_migrations` with zero third-party ORM dependencies.
+  - **Atomic Swap-in-Transaction Loader**: Created `src/kenya_lakehouse/serving/loader.py`:
+    - Reads Gold Parquet models via PyArrow.
+    - Streams rows into temporary staging tables `_staging_*` via `psycopg 3` COPY.
+    - Verifies row count equality before swapping.
+    - Atomically truncates and repopulates `serving.*` tables inside a single transaction, ensuring readers under MVCC observe zero downtime and zero partial reads.
+    - Verifies post-swap invariants (47 counties) before committing.
+  - **CLI Commands**: Added `lakehouse db-migrate` and `lakehouse serve-load` subcommands.
+  - **Tests**:
+    - Unit tests (`tests/unit/test_serving.py`): Migration file ordering, schema alignment, and runner mock verification (6 unit tests).
+    - Integration tests (`tests/integration/test_serving_postgres.py`): Live migration idempotency, loader idempotency, fail-safe rollback upon corrupted data, and reader role write rejection (`InsufficientPrivilege`).
+  - **Documentation & Operations**: Added operational guide `docs/serving.md` (start, stop, reset, load, query) and ADR `docs/decisions/swap-in-transaction-serving.md`.
+- **Evidence:**
+  - `make check`: 102 unit tests passing, ruff lint/format clean, mypy strict clean, dbt-ci (PASS=60).
+  - `make test-integration`: 5/5 integration tests passing against live PostgreSQL container.
+  - Live query spot checks:
+    - `serving.dim_county`: 47 rows.
+    - `serving.fact_county_population`: 47 rows, sum = 47,564,296.
+    - `serving.fact_county_gcp`: 235 rows.
+    - `serving.fact_national_indicator`: 131 rows.
+    - `serving.v_county_profile`: queryable by `lakehouse_reader` showing Top 5 counties by 2024 GCP.
+    - Reader write rejection verified: `permission denied for table dim_county`.
+- **Decisions:**
+  - In-transaction staging and swap: Prevents phantom rows from upstream deletions and eliminates transient empty states during refreshes via PostgreSQL MVCC.
+  - Plain SQL migrations with a minimal Python runner: Avoids heavy ORMs (Alembic/Flyway) for simple, deterministic, transparent schema evolutions.
+  - Port 5433 on 127.0.0.1: Avoids port collision with local PostgreSQL on 5432 and prevents unintended network exposure.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 9: PostgreSQL Serving Layer:**
-   - Design serving schema in PostgreSQL matching Gold dimensional model (`dim_county`, `fact_county_population`, `fact_county_gcp`, `fact_national_indicator`, `mart_county_profile`).
-   - Implement automated ingestion script/pipeline loading Gold Parquet directly into PostgreSQL.
-   - Establish indexation and query benchmarks.
+1. **Milestone 10: S3 and Terraform:**
+   - Live AWS cost check and verification.
+   - Design Terraform infrastructure for remote object storage on S3 with least-privilege IAM and local equivalent (MinIO/LocalStack).
+   - Maintain full local-first lakehouse compatibility.
 
