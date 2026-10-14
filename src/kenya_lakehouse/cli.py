@@ -140,12 +140,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         cfg = load_dataset_config(args.dataset, settings.config_dir)
+        from kenya_lakehouse.storage import get_store
+
+        store = get_store(settings.lake_uri)
         if args.command == "ingest":
-            result = run_ingestion(cfg, settings.lake_root, local_file=args.file)
+            result = run_ingestion(cfg, settings.lake_root, local_file=args.file, store=store)
             print(f"{result.status}: {result.run_dir}")
         else:
             contract = load_contract(args.dataset, settings.contract_dir)
-            built = build_bronze(cfg, contract, settings.lake_root)
+            built = build_bronze(cfg, contract, settings.lake_root, store=store)
             print(f"{built.status}: {built.rows} rows -> {built.bronze_dir}")
     except (ManualFileError, Exception) as exc:
         from kenya_lakehouse.transformation.county_crosswalk import CrosswalkError

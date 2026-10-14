@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     lake_root: Path = Path("./data")
+    lake_uri: str = "./data"
     log_level: str = "INFO"
     config_dir: Path = Path("configs/datasets")
     contract_dir: Path = Path("data_contracts")

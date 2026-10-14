@@ -7,7 +7,6 @@ from typing import Literal, assert_never
 
 import httpx
 
-from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
 from kenya_lakehouse.ingestion import geoboundaries, manual, worldbank
 from kenya_lakehouse.ingestion.config import (
@@ -23,6 +22,7 @@ from kenya_lakehouse.metadata.manifest import (
     current_git_sha,
     pipeline_version,
 )
+from kenya_lakehouse.storage import LakeStore, LocalStore
 
 log = logging.getLogger(__name__)
 
@@ -39,12 +39,32 @@ def compute_fingerprint(files: list[FetchedFile]) -> str:
     return sha256_bytes("\n".join(lines).encode())
 
 
-def latest_run(dataset_dir: Path) -> tuple[Path, Manifest] | None:
-    runs = sorted(dataset_dir.glob("retrieved_at=*"))  # UTC timestamps sort lexically
-    if not runs:
+def latest_run(
+    dataset_dir: Path | str,
+    store: LakeStore | None = None,
+) -> tuple[Path, Manifest] | None:
+    if store is None:
+        dataset_path = Path(dataset_dir)
+        runs = sorted(dataset_path.glob("retrieved_at=*"))  # UTC timestamps sort lexically
+        valid_runs = [r for r in runs if (r / "_manifest.json").exists()]
+        if not valid_runs:
+            return None
+        manifest = Manifest.model_validate_json((valid_runs[-1] / "_manifest.json").read_text())
+        return valid_runs[-1], manifest
+
+    prefix = str(dataset_dir).strip("/")
+    run_names = store.list_runs(prefix, manifest_filename="_manifest.json")
+    if not run_names:
         return None
-    manifest = Manifest.model_validate_json((runs[-1] / "_manifest.json").read_text())
-    return runs[-1], manifest
+    latest_run_name = run_names[-1]
+    manifest_bytes = store.read_bytes(f"{prefix}/{latest_run_name}/_manifest.json")
+    manifest = Manifest.model_validate_json(manifest_bytes)
+    run_path = (
+        store.root / prefix / latest_run_name
+        if isinstance(store, LocalStore)
+        else Path(f"{prefix}/{latest_run_name}")
+    )
+    return run_path, manifest
 
 
 def _log_run(dataset_dir: Path, now: datetime, status: str, fingerprint: str) -> None:
@@ -65,16 +85,17 @@ def _fetch(
         return geoboundaries.fetch_all(client, cfg)
     if isinstance(cfg, ManualFileConfig):
         return manual.load_manual_file(cfg, local_file)
-    assert_never(cfg)  # adding another kind without handling it is a mypy error
+    assert_never(cfg)
 
 
 def run_ingestion(
     cfg: AnyDatasetConfig,
-    lake_root: Path,
+    lake_root: Path | str,
     *,
     client: httpx.Client | None = None,
     now: datetime | None = None,
     local_file: Path | None = None,
+    store: LakeStore | None = None,
 ) -> RunResult:
     now = now or datetime.now(UTC)
     owns_client = client is None
@@ -84,19 +105,22 @@ def run_ingestion(
         headers={"User-Agent": "kenya-open-data-lakehouse/0.1"},
     )
     try:
-        # Fetch EVERYTHING in memory first: a failure leaves the lake untouched.
         files = _fetch(client, cfg, local_file=local_file)
     finally:
         if owns_client:
             client.close()
 
     fingerprint = compute_fingerprint(files)
-    dataset_dir = lake_root / "raw" / cfg.source / cfg.name
+    if store is None:
+        store = LocalStore(lake_root)
 
-    latest = latest_run(dataset_dir)
+    dataset_rel_prefix = f"raw/{cfg.source}/{cfg.name}"
+    latest = latest_run(dataset_rel_prefix, store=store)
+
     if latest and latest[1].content_fingerprint == fingerprint:
         log.info("no change since %s; nothing written", latest[0].name)
-        _log_run(dataset_dir, now, "unchanged", fingerprint)
+        if isinstance(store, LocalStore):
+            _log_run(store.root / dataset_rel_prefix, now, "unchanged", fingerprint)
         return RunResult("unchanged", latest[0], fingerprint)
 
     manifest = Manifest(
@@ -121,12 +145,15 @@ def run_ingestion(
             for f in files
         ],
     )
-    run_dir = dataset_dir / f"retrieved_at={now:%Y%m%dT%H%M%SZ}"
-    with staged_dir(run_dir) as tmp:
-        for f in files:
-            (tmp / f.filename).write_bytes(f.content)
-        (tmp / "_manifest.json").write_text(manifest.model_dump_json(indent=2))
+    run_rel_prefix = f"{dataset_rel_prefix}/retrieved_at={now:%Y%m%dT%H%M%SZ}"
+    files_dict: dict[str, bytes] = {f.filename: f.content for f in files}
+    files_dict["_manifest.json"] = manifest.model_dump_json(indent=2).encode("utf-8")
 
-    _log_run(dataset_dir, now, "ingested", fingerprint)
-    log.info("ingested %d files into %s", len(files), run_dir)
-    return RunResult("ingested", run_dir, fingerprint)
+    out_str = store.write_run(run_rel_prefix, files_dict, manifest_filename="_manifest.json")
+    out_path = Path(out_str)
+
+    if isinstance(store, LocalStore):
+        _log_run(store.root / dataset_rel_prefix, now, "ingested", fingerprint)
+
+    log.info("ingested %d files into %s", len(files), out_str)
+    return RunResult("ingested", out_path, fingerprint)

@@ -18,5 +18,26 @@ services:
       retries: 5
       start_period: 5s
 
+  minio:
+    image: docker.io/minio/minio:latest
+    container_name: kenya_lakehouse_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+    volumes:
+      - kenya_lakehouse_miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
 volumes:
   kenya_lakehouse_pgdata:
+  kenya_lakehouse_miniodata:

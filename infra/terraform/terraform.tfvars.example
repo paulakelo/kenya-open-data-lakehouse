@@ -1,0 +1,21 @@
+# Example Configuration for Kenya Open Data Lakehouse Infrastructure
+
+# ------------------------------------------------------------------------------
+# Option A: Local MinIO Setup (Default / Local-first / $0 Cost)
+# ------------------------------------------------------------------------------
+# bucket_name        = "kenya-open-data-lakehouse"
+# aws_region         = "eu-west-1"
+# environment        = "local"
+# s3_endpoint        = "http://127.0.0.1:9000"
+# force_destroy      = true
+
+# ------------------------------------------------------------------------------
+# Option B: Real AWS S3 Production Deployment
+# ------------------------------------------------------------------------------
+# bucket_name        = "kenya-open-data-lakehouse-production-12345"
+# aws_region         = "eu-west-1"
+# environment        = "prod"
+# budget_limit_usd   = 5.0
+# budget_alert_email = "your-email@example.com"
+# s3_endpoint        = ""
+# force_destroy      = false

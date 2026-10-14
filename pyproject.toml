@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "local-first lakehouse for Kenyan public data"
 requires-python = ">=3.11"
 dependencies = [
+  "boto3>=1.34.0",
   "httpx>=0.27",
   "pdfplumber>=0.11.10",
   "psycopg[binary]>=3.2.0",
@@ -29,6 +30,7 @@ dev = [
     "duckdb>=1.5.6",
     "dbt-core>=1.12.0",
     "dbt-duckdb>=1.11.0",
+    "moto[s3]>=5.0.0",
 ]
 
 [build-system]
@@ -49,7 +51,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow.*", "shapely.*", "pdfplumber.*"]
+module = ["pyarrow.*", "shapely.*", "pdfplumber.*", "boto3.*", "botocore.*", "moto.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

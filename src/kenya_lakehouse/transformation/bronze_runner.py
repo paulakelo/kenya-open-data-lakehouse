@@ -1,4 +1,5 @@
 import logging
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -7,7 +8,6 @@ from typing import Any, Literal, Protocol, assert_never
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from kenya_lakehouse.common.fs import staged_dir
 from kenya_lakehouse.common.hashing import sha256_bytes
 from kenya_lakehouse.ingestion.config import (
     AnyDatasetConfig,
@@ -22,6 +22,7 @@ from kenya_lakehouse.metadata.manifest import (
     current_git_sha,
     pipeline_version,
 )
+from kenya_lakehouse.storage import LakeStore, LocalStore
 from kenya_lakehouse.transformation import (
     census_bronze,
     gcp_bronze,
@@ -82,9 +83,9 @@ def _builder_for(cfg: AnyDatasetConfig) -> Builder:
     assert_never(cfg)
 
 
-def _verify_raw_integrity(raw_dir: Path, manifest: Manifest) -> None:
+def _verify_raw_integrity(raw_prefix: str, manifest: Manifest, store: LakeStore) -> None:
     for rec in manifest.files:
-        actual = sha256_bytes((raw_dir / rec.filename).read_bytes())
+        actual = sha256_bytes(store.read_bytes(f"{raw_prefix}/{rec.filename}"))
         if actual != rec.sha256:
             msg = f"{rec.filename}: hash {actual[:12]} != manifest {rec.sha256[:12]}"
             raise RawIntegrityError(msg)
@@ -93,30 +94,54 @@ def _verify_raw_integrity(raw_dir: Path, manifest: Manifest) -> None:
 def build_bronze(
     cfg: AnyDatasetConfig,
     contract: Contract,
-    lake_root: Path,
+    lake_root: Path | str,
     *,
     now: datetime | None = None,
+    store: LakeStore | None = None,
 ) -> BronzeResult:
     now = now or datetime.now(UTC)
-    latest = latest_run(lake_root / "raw" / cfg.source / cfg.name)
+    if store is None:
+        store = LocalStore(lake_root)
+
+    raw_prefix = f"raw/{cfg.source}/{cfg.name}"
+    latest = latest_run(raw_prefix, store=store)
     if latest is None:
         raise FileNotFoundError(f"No raw runs for {cfg.name}; run `lakehouse ingest` first")
-    raw_dir, manifest = latest
+    raw_rel_path, manifest = latest
 
-    raw_run = raw_dir.name.removeprefix("retrieved_at=")
-    bronze_dir = lake_root / "bronze" / cfg.source / cfg.name / f"raw_run={raw_run}"
-    if bronze_dir.exists():
-        manifest_path = bronze_dir / "_bronze_manifest.json"
-        existing = BronzeManifest.model_validate_json(manifest_path.read_text())
+    raw_run = raw_rel_path.name.removeprefix("retrieved_at=")
+    bronze_prefix = f"bronze/{cfg.source}/{cfg.name}/raw_run={raw_run}"
+    manifest_rel_path = f"{bronze_prefix}/_bronze_manifest.json"
+
+    if store.exists(manifest_rel_path):
+        existing = BronzeManifest.model_validate_json(store.read_bytes(manifest_rel_path))
         log.info("bronze for raw run %s already exists; skipping", raw_run)
-        return BronzeResult("exists", bronze_dir, existing.row_count)
+        existing_dir = (
+            store.root / bronze_prefix if isinstance(store, LocalStore) else Path(bronze_prefix)
+        )
+        return BronzeResult("exists", existing_dir, existing.row_count)
 
-    _verify_raw_integrity(raw_dir, manifest)
+    _verify_raw_integrity(str(raw_rel_path), manifest, store)
 
     version, sha = pipeline_version(), current_git_sha()
-    builder_res = _builder_for(cfg)(
-        raw_dir, manifest, contract, pipeline_version=version, git_sha=sha
-    )
+
+    # If LocalStore, pass local raw_dir Path directly. Otherwise, download files to temp dir.
+    if isinstance(store, LocalStore):
+        builder_raw_dir = store.root / raw_rel_path
+        builder_res = _builder_for(cfg)(
+            builder_raw_dir, manifest, contract, pipeline_version=version, git_sha=sha
+        )
+    else:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            for rec in manifest.files:
+                (tmp_path / rec.filename).write_bytes(
+                    store.read_bytes(f"{raw_rel_path}/{rec.filename}")
+                )
+            builder_res = _builder_for(cfg)(
+                tmp_path, manifest, contract, pipeline_version=version, git_sha=sha
+            )
+
     extra_failures: list[str] = []
     national_total: int | None = None
     edition: str | None = None
@@ -149,26 +174,33 @@ def build_bronze(
     if failures:
         raise ContractViolation(failures)  # nothing has been written yet
 
-    with staged_dir(bronze_dir) as tmp:
-        parquet_path = tmp / "part-0.parquet"
-        pq.write_table(table, parquet_path, compression="zstd")
-        bronze_manifest = BronzeManifest(
-            dataset=cfg.name,
-            raw_run=raw_run,
-            contract_version=contract.version,
-            row_count=table.num_rows,
-            columns={f.name: str(f.type) for f in table.schema},
-            parquet_sha256=sha256_bytes(parquet_path.read_bytes()),
-            pipeline_version=version,
-            git_sha=sha,
-            built_at=now,
-            national_total=national_total,
-            edition=edition,
-            units=units,
-            price_basis=price_basis,
-            national_totals=national_totals,
-        )
-        (tmp / "_bronze_manifest.json").write_text(bronze_manifest.model_dump_json(indent=2))
+    buf = pa.BufferOutputStream()
+    pq.write_table(table, buf, compression="zstd")
+    parquet_bytes = buf.getvalue().to_pybytes()
+    parquet_sha = sha256_bytes(parquet_bytes)
 
-    log.info("built bronze: %d rows -> %s", table.num_rows, bronze_dir)
-    return BronzeResult("built", bronze_dir, table.num_rows)
+    bronze_manifest = BronzeManifest(
+        dataset=cfg.name,
+        raw_run=raw_run,
+        contract_version=contract.version,
+        row_count=table.num_rows,
+        columns={f.name: str(f.type) for f in table.schema},
+        parquet_sha256=parquet_sha,
+        pipeline_version=version,
+        git_sha=sha,
+        built_at=now,
+        national_total=national_total,
+        edition=edition,
+        units=units,
+        price_basis=price_basis,
+        national_totals=national_totals,
+    )
+
+    files_dict = {
+        "part-0.parquet": parquet_bytes,
+        "_bronze_manifest.json": bronze_manifest.model_dump_json(indent=2).encode("utf-8"),
+    }
+    out_uri = store.write_run(bronze_prefix, files_dict, manifest_filename="_bronze_manifest.json")
+
+    log.info("built bronze: %d rows -> %s", table.num_rows, out_uri)
+    return BronzeResult("built", Path(out_uri), table.num_rows)
