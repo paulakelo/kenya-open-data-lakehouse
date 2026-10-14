@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: stg_geoboundaries_county
+    description: "Conformed county administrative boundaries from geoBoundaries Kenya ADM1"
+    columns:
+      - name: county_iso
+        description: "Primary key: ISO 3166-2:KE county code (KE-01 to KE-47)"
+        tests:
+          - unique
+          - not_null
+      - name: canonical_county_name
+        description: "Canonical county name from geoBoundaries"
+        tests:
+          - not_null
+      - name: geometry
+        description: "WKB binary representation of county multipolygon boundary"
+        tests:
+          - not_null
+
+  - name: stg_census_county_population
+    description: "Conformed county population counts from KNBS 2019 Census Volume I Table 2.2"
+    columns:
+      - name: county_iso
+        description: "Foreign key: county ISO code matching stg_geoboundaries_county"
+        tests:
+          - unique
+          - not_null
+      - name: total_population
+        description: "Total county population enumerated in 2019"
+        tests:
+          - not_null
+
+  - name: stg_gcp_county
+    description: "Normalized time-series of Gross County Product (2020-2024) from KNBS GCP 2025 Table 8"
+    columns:
+      - name: county_iso
+        description: "Foreign key: county ISO code matching stg_geoboundaries_county"
+        tests:
+          - not_null
+      - name: year
+        description: "Calendar year of GCP measurement (2020 to 2024)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [2020, 2021, 2022, 2023, 2024]
+      - name: gcp_amount_ksh_million
+        description: "Nominal Gross County Product in KSh Million at current prices"
+        tests:
+          - not_null
+
+  - name: stg_worldbank_indicators
+    description: "Conformed national-level development indicators for Kenya from the World Bank API"
+    columns:
+      - name: indicator_id
+        description: "World Bank indicator code"
+        tests:
+          - not_null
+      - name: year
+        description: "Observation year"
+        tests:
+          - not_null
+      - name: indicator_value
+        description: "Numeric value of the indicator"
+        tests:
+          - not_null

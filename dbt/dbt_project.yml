@@ -1,0 +1,26 @@
+name: 'kenya_lakehouse'
+version: '0.1.0'
+config-version: 2
+
+profile: 'kenya_lakehouse'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  kenya_lakehouse:
+    silver:
+      +materialized: external
+      +format: parquet
+    gold:
+      +materialized: external
+      +format: parquet
+

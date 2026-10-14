@@ -1,0 +1,292 @@
+[0m14:00:07.633768 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'start', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f0adc9d30>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f0cbb1450>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f095cb9d0>]}
+
+
+============================== 14:00:07.645398 | 521de8e5-7e18-4767-ace7-62994fbddc82 ==============================
+[0m14:00:07.645398 [info ] [MainThread]: Running with dbt=1.12.6
+[0m14:00:07.646251 [debug] [MainThread]: running dbt with arguments {'cache_selected_only': 'False', 'profiles_dir': 'dbt', 'quiet': 'False', 'warn_error': 'None', 'debug': 'False', 'log_format': 'default', 'log_path': 'dbt/logs', 'introspect': 'True', 'use_colors': 'True', 'version_check': 'True', 'printer_width': '80', 'use_experimental_parser': 'False', 'maximum_seed_size_mib': '1', 'empty': 'False', 'fail_fast': 'False', 'send_anonymous_usage_stats': 'True', 'log_cache_events': 'False', 'invocation_command': 'dbt run --select silver --project-dir dbt --profiles-dir dbt', 'no_print': 'None', 'static_parser': 'True', 'warn_error_options': 'WarnErrorOptionsV2(error=[], warn=[], silence=[])', 'write_json': 'True', 'partial_parse': 'True', 'target_path': 'None', 'indirect_selection': 'eager', 'hints_enabled': 'True'}
+[0m14:00:07.811645 [error] [MainThread]: [[31mERROR[0m]: Encountered an error:
+Compilation Error
+  Could not render {{ env_var('LAKE_ROOT', 'data') }}/silver/{{ model.name }}.parquet: 'model' is undefined
+[0m14:00:07.813122 [debug] [MainThread]: Resource report: {"command_name": "run", "command_success": false, "command_wall_clock_time": 0.28950483, "process_in_blocks": "43768", "process_kernel_time": 0.230553, "process_mem_max_rss": "153116", "process_out_blocks": "712", "process_user_time": 2.080794}
+[0m14:00:07.813824 [debug] [MainThread]: Command `dbt run` failed at 14:00:07.813715 after 0.29 seconds
+[0m14:00:07.814556 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f0946ad70>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f0952ab10>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f0f017b1150>]}
+[0m14:00:07.815360 [debug] [MainThread]: Flushing usage events
+[0m14:00:08.885284 [debug] [MainThread]: An error was encountered while trying to flush usage events
+[0m14:00:44.735695 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'start', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18acfc5d30>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18aee69450>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18ab7b79d0>]}
+
+
+============================== 14:00:44.741322 | 42b4452c-73ef-44f8-a2fd-b7258b0898a1 ==============================
+[0m14:00:44.741322 [info ] [MainThread]: Running with dbt=1.12.6
+[0m14:00:44.742443 [debug] [MainThread]: running dbt with arguments {'send_anonymous_usage_stats': 'True', 'debug': 'False', 'invocation_command': 'dbt compile --select silver --project-dir dbt --profiles-dir dbt', 'static_parser': 'True', 'profiles_dir': 'dbt', 'printer_width': '80', 'write_json': 'True', 'indirect_selection': 'eager', 'fail_fast': 'False', 'maximum_seed_size_mib': '1', 'empty': 'False', 'no_print': 'None', 'log_path': 'dbt/logs', 'target_path': 'None', 'partial_parse': 'True', 'warn_error_options': 'WarnErrorOptionsV2(error=[], warn=[], silence=[])', 'introspect': 'True', 'hints_enabled': 'True', 'warn_error': 'None', 'version_check': 'True', 'cache_selected_only': 'False', 'use_colors': 'True', 'use_experimental_parser': 'False', 'quiet': 'False', 'log_format': 'default', 'log_cache_events': 'False'}
+[0m14:00:45.187945 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'project_id', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18ab84dcd0>]}
+[0m14:00:45.303922 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'adapter_info', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18ac5b67a0>]}
+[0m14:00:45.315246 [info ] [MainThread]: Registered adapter: duckdb=1.11.0
+[0m14:00:45.455825 [debug] [MainThread]: checksum: 14cab4824a891b6bf50d86f803123010aa50175e606a26935013bb845b08c0aa, vars: {}, profile: kenya_lakehouse, target: dev, version: 1.12.6
+[0m14:00:45.457563 [info ] [MainThread]: Unable to do partial parsing because saved manifest not found. Starting full parse.
+[0m14:00:45.458727 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'partial_parser', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18ab6b6a50>]}
+[0m14:00:48.364420 [warn ] [MainThread]: [[33mWARNING[0m][MissingArgumentsPropertyInGenericTestDeprecation]: Deprecated
+functionality
+Found top-level arguments to test `accepted_values` defined on 'stg_gcp_county'
+in package 'kenya_lakehouse' (models/silver/_silver.yml). Arguments to generic
+tests should be nested under the `arguments` property.
+[0m14:00:48.365494 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'deprecation', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'property_': 'warn', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a23056d0>]}
+[0m14:00:48.656566 [warn ] [MainThread]: [[33mWARNING[0m]: Configuration paths exist in your dbt_project.yml file which do not apply to any resources.
+There are 1 unused configuration paths:
+- models.kenya_lakehouse.gold
+[0m14:00:48.664047 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'load_project', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a1140210>]}
+[0m14:00:48.875524 [debug] [MainThread]: Wrote artifact WritableManifest to dbt/target/manifest.json
+[0m14:00:48.889483 [debug] [MainThread]: Wrote artifact SemanticManifest to dbt/target/semantic_manifest.json
+[0m14:00:48.976450 [debug] [MainThread]: Wrote artifact OsiDocument to dbt/target/osi_document.json
+[0m14:00:49.034522 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'resource_counts', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a10ad090>]}
+[0m14:00:49.035566 [info ] [MainThread]: Found 4 models, 14 data tests, 5 sources, 501 macros
+[0m14:00:49.036503 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'runnable_timing', 'label': '42b4452c-73ef-44f8-a2fd-b7258b0898a1', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a10099d0>]}
+[0m14:00:49.043890 [info ] [MainThread]: 
+[0m14:00:49.045319 [info ] [MainThread]: Concurrency: 1 threads (target='dev')
+[0m14:00:49.046513 [info ] [MainThread]: 
+[0m14:00:49.048184 [debug] [MainThread]: Acquiring new duckdb connection 'master'
+[0m14:00:49.061586 [debug] [ThreadPool]: Acquiring new duckdb connection 'list_lakehouse_main'
+[0m14:00:49.200463 [debug] [ThreadPool]: Using duckdb connection "list_lakehouse_main"
+[0m14:00:49.201063 [debug] [ThreadPool]: On list_lakehouse_main: BEGIN
+[0m14:00:49.202009 [debug] [ThreadPool]: Opening a new connection, currently in state init
+[0m14:00:49.236692 [debug] [ThreadPool]: DuckDB adapter: duckdb error: Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+[0m14:00:49.237524 [debug] [ThreadPool]: DuckDB adapter: Error running SQL: BEGIN
+[0m14:00:49.238058 [debug] [ThreadPool]: DuckDB adapter: Rolling back transaction.
+[0m14:00:49.238907 [debug] [ThreadPool]: Opening a new connection, currently in state init
+[0m14:00:49.241420 [debug] [ThreadPool]: DuckDB adapter: duckdb error: Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+[0m14:00:49.242114 [debug] [ThreadPool]: DuckDB adapter: Error running SQL: macro list_relations_without_caching
+[0m14:00:49.242780 [debug] [ThreadPool]: DuckDB adapter: Rolling back transaction.
+[0m14:00:49.243501 [debug] [ThreadPool]: Opening a new connection, currently in state init
+[0m14:00:49.246304 [debug] [MainThread]: Connection 'master' was properly closed.
+[0m14:00:49.247328 [debug] [MainThread]: Connection 'list_lakehouse_main' was properly closed.
+[0m14:00:49.248316 [error] [MainThread]: [[31mERROR[0m]: Encountered an error:
+Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+[0m14:00:49.281056 [error] [MainThread]: Traceback (most recent call last):
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 110, in exception_handler
+    yield
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 147, in add_query
+    cursor = connection.handle.cursor()
+             ^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 96, in handle
+    self._handle.resolve(self)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 120, in resolve
+    return self.opener(connection)
+           ~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 68, in open
+    connection.handle = cls._ENV.handle()
+                        ~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/local.py", line 82, in handle
+    cursor = self.initialize_cursor(
+        self.creds, self.conn.cursor(), self._plugins, self._REGISTERED_DF
+    )
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/__init__.py", line 227, in initialize_cursor
+    cursor.execute(f"SET {key} = '{escape_sql_string(value)}'")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_duckdb.CatalogException: Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 110, in exception_handler
+    yield
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/impl.py", line 1372, in execute_macro
+    result = macro_function(**kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/clients/jinja.py", line 427, in __call__
+    return self.call_macro(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/clients/jinja.py", line 395, in call_macro
+    return macro(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 770, in __call__
+    return self._invoke(arguments, autoescape)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 784, in _invoke
+    rv = self._func(*arguments)
+  File "<template>", line 21, in macro
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/sandbox.py", line 401, in call
+    return __context.call(__obj, *args, **kwargs)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 303, in call
+    return __obj(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/clients/jinja.py", line 151, in __call__
+    return self.call_macro(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/clients/jinja.py", line 395, in call_macro
+    return macro(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 770, in __call__
+    return self._invoke(arguments, autoescape)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 784, in _invoke
+    rv = self._func(*arguments)
+  File "<template>", line 43, in macro
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/sandbox.py", line 401, in call
+    return __context.call(__obj, *args, **kwargs)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 303, in call
+    return __obj(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/clients/jinja.py", line 151, in __call__
+    return self.call_macro(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/clients/jinja.py", line 395, in call_macro
+    return macro(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 770, in __call__
+    return self._invoke(arguments, autoescape)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 784, in _invoke
+    rv = self._func(*arguments)
+  File "<template>", line 52, in macro
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/sandbox.py", line 401, in call
+    return __context.call(__obj, *args, **kwargs)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/jinja2/runtime.py", line 303, in call
+    return __obj(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/record.py", line 538, in record_replay_wrapper
+    return func_to_record(*call_args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/impl.py", line 523, in execute
+    return self.connections.execute(sql=sql, auto_begin=auto_begin, fetch=fetch, limit=limit)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 145, in execute
+    return super().execute(sql, auto_begin, fetch, limit)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 219, in execute
+    _, cursor = self.add_query(sql, auto_begin)
+                ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 122, in add_query
+    self.begin()
+    ~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 245, in begin
+    self.add_begin_query()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 228, in add_begin_query
+    return self.add_query("BEGIN", auto_begin=False)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/connections.py", line 131, in add_query
+    with self.exception_handler(sql):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib64/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 117, in exception_handler
+    self.rollback_if_open()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/connections.py", line 125, in rollback_if_open
+    if conn is not None and conn.handle and conn.transaction_open:
+                            ^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 96, in handle
+    self._handle.resolve(self)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 120, in resolve
+    return self.opener(connection)
+           ~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 68, in open
+    connection.handle = cls._ENV.handle()
+                        ~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/local.py", line 82, in handle
+    cursor = self.initialize_cursor(
+        self.creds, self.conn.cursor(), self._plugins, self._REGISTERED_DF
+    )
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/__init__.py", line 227, in initialize_cursor
+    cursor.execute(f"SET {key} = '{escape_sql_string(value)}'")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_duckdb.CatalogException: Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 198, in wrapper
+    result, success = func(*args, **kwargs)
+                      ~~~~^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 144, in wrapper
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 295, in wrapper
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 340, in wrapper
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 387, in wrapper
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/requires.py", line 404, in wrapper
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/cli/main.py", line 365, in compile
+    results = task.run()
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/task/runnable.py", line 775, in run
+    result = self.execute_with_hooks(selected_uids)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/task/runnable.py", line 701, in execute_with_hooks
+    before_run_status = self.before_run(adapter, selected_uids)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/task/runnable.py", line 677, in before_run
+    self.populate_adapter_cache(adapter)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/task/runnable.py", line 666, in populate_adapter_cache
+    adapter.set_relations_cache(cachable_nodes)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/impl.py", line 703, in set_relations_cache
+    self._relations_cache_for_schemas(relation_configs, required_schemas)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/impl.py", line 679, in _relations_cache_for_schemas
+    for relation in future.result():
+                    ~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.14/concurrent/futures/_base.py", line 447, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.14/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/usr/lib64/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib64/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt_common/utils/executor.py", line 20, in connected
+    return func(*args, **kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/sql/impl.py", line 194, in list_relations_without_caching
+    results = self.execute_macro(LIST_RELATIONS_MACRO_NAME, kwargs=kwargs)
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/impl.py", line 1371, in execute_macro
+    with self.connections.exception_handler(f"macro {macro_name}"):
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 117, in exception_handler
+    self.rollback_if_open()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/base/connections.py", line 125, in rollback_if_open
+    if conn is not None and conn.handle and conn.transaction_open:
+                            ^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 96, in handle
+    self._handle.resolve(self)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/contracts/connection.py", line 120, in resolve
+    return self.opener(connection)
+           ~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/connections.py", line 68, in open
+    connection.handle = cls._ENV.handle()
+                        ~~~~~~~~~~~~~~~^^
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/local.py", line 82, in handle
+    cursor = self.initialize_cursor(
+        self.creds, self.conn.cursor(), self._plugins, self._REGISTERED_DF
+    )
+  File "/home/paula/Projects/kenya-open-data-lakehouse/.venv/lib64/python3.14/site-packages/dbt/adapters/duckdb/environments/__init__.py", line 227, in initialize_cursor
+    cursor.execute(f"SET {key} = '{escape_sql_string(value)}'")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_duckdb.CatalogException: Catalog Error: unrecognized configuration parameter "external_root"
+
+Did you mean: "external_threads"
+
+[0m14:00:49.285671 [warn ] [MainThread]: [[33mWARNING[0m][DeprecationsSummary]: Deprecated functionality
+Summary of encountered deprecations:
+- MissingArgumentsPropertyInGenericTestDeprecation: 1 occurrence
+To see all deprecation instances instead of just the first occurrence of each,
+run command again with the `--show-all-deprecations` flag. You may also need to
+run with `--no-partial-parse` as some deprecations are only encountered during
+parsing.
+[0m14:00:49.287959 [debug] [MainThread]: Resource report: {"command_name": "compile", "command_success": false, "command_wall_clock_time": 4.6833134, "process_in_blocks": "12728", "process_kernel_time": 0.271128, "process_mem_max_rss": "181256", "process_out_blocks": "4520", "process_user_time": 6.523502}
+[0m14:00:49.290309 [debug] [MainThread]: Command `dbt compile` failed at 14:00:49.289933 after 4.69 seconds
+[0m14:00:49.291637 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a0524940>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a057bcf0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x7f18a057bf70>]}
+[0m14:00:49.293064 [debug] [MainThread]: Flushing usage events
+[0m14:00:50.406066 [debug] [MainThread]: An error was encountered while trying to flush usage events

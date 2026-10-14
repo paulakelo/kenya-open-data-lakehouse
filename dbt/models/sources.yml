@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: "Raw typed Parquet bronze tables with Hive partitioning by raw_run"
+    tables:
+      - name: worldbank_population
+        description: "World Bank Kenya demographic indicators"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/worldbank/worldbank_population/*/*.parquet', hive_partitioning=1)"
+
+      - name: geoboundaries_kenya_adm1
+        description: "geoBoundaries Kenya ADM1 county administrative boundaries"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/geoboundaries/geoboundaries_kenya_adm1/*/*.parquet', hive_partitioning=1)"
+
+      - name: knbs_census2019_vol1
+        description: "KNBS 2019 Kenya Population Census Volume I Table 2.2 county populations"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/knbs/knbs_census2019_vol1/*/*.parquet', hive_partitioning=1)"
+
+      - name: knbs_gcp2025
+        description: "KNBS 2025 Gross County Product report Table 8 county-level nominal GCP"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/knbs/knbs_gcp2025/*/*.parquet', hive_partitioning=1)"
+
+  - name: silver
+    description: "Silver conformed crosswalk mapping verified by Python engine"
+    tables:
+      - name: county_crosswalk
+        description: "County crosswalk mapping 47 counties across geoBoundaries, Census, and GCP"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/silver/crosswalk/county_crosswalk.parquet')"
