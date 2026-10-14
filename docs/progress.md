@@ -191,6 +191,7 @@ This document is the repository's single source of truth for completed milestone
     - `fact_county_population`: total population = 47,564,296.
     - `fact_county_gcp`: 235 rows (47 counties $\times$ 5 years), 2024 total = 14,968,095 KSh Million.
     - Top 5 counties by 2024 GCP: Nairobi (4,105,576 M), Kiambu (819,834 M), Nakuru (771,775 M), Mombasa (711,088 M), Meru (525,775 M).
+  - Lineage graph: Generated and verified DAG screenshot saved to `docs/assets/lineage_graph.png`.
   - Deliberate negative test demonstrated: Slicing 1 row off synthetic census bronze caused loud failures in `assert_census_reconciles_with_manifest` and `assert_all_counties_in_facts`, automatically skipping downstream marts. Restoring via `make dbt-ci` returned to PASS=60.
 - **Decisions:**
   - Python owns parsing and crosswalk; dbt owns SQL modeling.
