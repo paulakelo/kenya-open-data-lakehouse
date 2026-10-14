@@ -641,6 +641,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
+    { name = "pdfplumber" },
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -653,7 +654,6 @@ dependencies = [
 dev = [
     { name = "duckdb" },
     { name = "mypy" },
-    { name = "pdfplumber" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "respx" },
@@ -664,6 +664,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
+    { name = "pdfplumber", specifier = ">=0.11.10" },
     { name = "pyarrow", specifier = ">=26.0.0" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pydantic-settings", specifier = ">=2.3" },
@@ -676,7 +677,6 @@ requires-dist = [
 dev = [
     { name = "duckdb", specifier = ">=1.5.6" },
     { name = "mypy" },
-    { name = "pdfplumber", specifier = ">=0.11.10" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov" },
     { name = "respx", specifier = ">=0.21" },

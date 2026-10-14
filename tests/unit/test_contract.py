@@ -85,3 +85,16 @@ def test_unique_key_violation():
     contract = make_contract(unique_keys=[["country_name"]])
     table = table_of([good_row(year=2019), good_row(year=2020)])  # same country_name, different PK
     assert any("duplicate" in f for f in validate_table(table, contract))
+
+
+def test_sum_equals_passes():
+    contract = make_contract(sum_equals=[{"parts": ["decimal", "decimal"], "total": "year"}])
+    table = table_of([good_row(decimal=1010, year=2020)])
+    assert validate_table(table, contract) == []
+
+
+def test_sum_equals_fails_when_mismatched():
+    contract = make_contract(sum_equals=[{"parts": ["decimal", "decimal"], "total": "year"}])
+    table = table_of([good_row(decimal=1000, year=2020)])
+    failures = validate_table(table, contract)
+    assert any("sum_equals: decimal + decimal != year" in f for f in failures)

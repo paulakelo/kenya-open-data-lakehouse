@@ -22,7 +22,7 @@ from kenya_lakehouse.metadata.manifest import (
     current_git_sha,
     pipeline_version,
 )
-from kenya_lakehouse.transformation import geoboundaries_bronze, worldbank_bronze
+from kenya_lakehouse.transformation import census_bronze, geoboundaries_bronze, worldbank_bronze
 from kenya_lakehouse.validation.contract import (
     Contract,
     ContractViolation,
@@ -54,7 +54,7 @@ class Builder(Protocol):
         *,
         pipeline_version: str,
         git_sha: str | None,
-    ) -> tuple[pa.Table, date | None]: ...
+    ) -> tuple[pa.Table, date | None] | tuple[pa.Table, date | None, list[str], int]: ...
 
 
 def _builder_for(cfg: AnyDatasetConfig) -> Builder:
@@ -63,7 +63,12 @@ def _builder_for(cfg: AnyDatasetConfig) -> Builder:
     if isinstance(cfg, GeoBoundariesConfig):
         return geoboundaries_bronze.build_table
     if isinstance(cfg, ManualFileConfig):
-        raise NotImplementedError("Bronze transformation for manual files is not implemented yet")
+        builders: dict[str, Builder] = {
+            "knbs_census2019_vol1": census_bronze.build_table,
+        }
+        if cfg.name in builders:
+            return builders[cfg.name]
+        raise NotImplementedError(f"No bronze builder implemented for manual dataset {cfg.name!r}")
     assert_never(cfg)
 
 
@@ -99,10 +104,18 @@ def build_bronze(
     _verify_raw_integrity(raw_dir, manifest)
 
     version, sha = pipeline_version(), current_git_sha()
-    table, source_last_updated = _builder_for(cfg)(
+    builder_res = _builder_for(cfg)(
         raw_dir, manifest, contract, pipeline_version=version, git_sha=sha
     )
+    extra_failures: list[str] = []
+    national_total: int | None = None
+    if len(builder_res) == 4:
+        table, source_last_updated, extra_failures, national_total = builder_res
+    else:
+        table, source_last_updated = builder_res
+
     failures = validate_table(table, contract)
+    failures += extra_failures
     if contract.spatial:
         failures += validate_spatial(table, contract.spatial)
     if contract.max_source_age_days is not None:
@@ -128,6 +141,7 @@ def build_bronze(
             pipeline_version=version,
             git_sha=sha,
             built_at=now,
+            national_total=national_total,
         )
         (tmp / "_bronze_manifest.json").write_text(bronze_manifest.model_dump_json(indent=2))
 

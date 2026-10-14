@@ -38,6 +38,7 @@ class BronzeManifest(BaseModel):
     pipeline_version: str
     git_sha: str | None
     built_at: datetime
+    national_total: int | None = None
 
 
 def pipeline_version() -> str:

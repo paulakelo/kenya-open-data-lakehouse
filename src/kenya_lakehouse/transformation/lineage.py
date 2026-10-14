@@ -11,6 +11,7 @@ LINEAGE_FIELDS = [
     pa.field("_dataset", pa.string()),
     pa.field("_raw_run", pa.string()),
     pa.field("_raw_file", pa.string()),
+    pa.field("_raw_page", pa.int32()),
     pa.field("_raw_row", pa.int32()),
     pa.field("_raw_sha256", pa.string()),
     pa.field("_retrieved_at", pa.timestamp("us", tz="UTC")),
@@ -28,6 +29,7 @@ def lineage_values(
     source_last_updated: date | None,
     pipeline_version: str,
     git_sha: str | None,
+    raw_page: int | None = None,
 ) -> dict[str, Any]:
     """Everything except _raw_row, which only the parser knows."""
     return {
@@ -35,6 +37,7 @@ def lineage_values(
         "_dataset": manifest.dataset,
         "_raw_run": raw_dir.name.removeprefix("retrieved_at="),
         "_raw_file": rec.filename,
+        "_raw_page": raw_page,
         "_raw_sha256": rec.sha256,
         "_retrieved_at": manifest.retrieved_at,
         "_source_last_updated": source_last_updated,

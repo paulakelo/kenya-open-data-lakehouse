@@ -1,0 +1,18 @@
+dataset: knbs_census2019_vol1
+version: 1
+columns:
+  - {name: county_name, type: string, nullable: false}
+  - {name: male,        type: int32,  nullable: false}
+  - {name: female,      type: int32,  nullable: false}
+  - {name: intersex,    type: int32,  nullable: false}
+  - {name: total,       type: int32,  nullable: false}
+primary_key: [county_name]
+row_count: {min: 47, max: 47}                          # Kenya has 47 counties
+int_ranges:
+  male: [10000, 5000000]
+  female: [10000, 5000000]
+  intersex: [0, 1000]
+  total: [20000, 10000000]
+sum_equals:
+  - parts: [male, female, intersex]
+    total: total

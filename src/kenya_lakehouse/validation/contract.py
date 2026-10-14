@@ -41,6 +41,11 @@ class SpatialSpec(BaseModel):
     max_overlap_area: float | None = None
 
 
+class SumEqualsSpec(BaseModel):
+    parts: list[str]
+    total: str
+
+
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -55,6 +60,7 @@ class Contract(BaseModel):
     allowed_values: dict[str, list[str]] = {}
     int_ranges: dict[str, tuple[int, int]] = {}
     max_source_age_days: int | None = None
+    sum_equals: list[SumEqualsSpec] = []
 
 
 class ContractViolation(Exception):
@@ -126,6 +132,25 @@ def validate_table(table: pa.Table, contract: Contract) -> list[str]:
         if mm["min"] is not None and (mm["min"] < rng_lo or mm["max"] > rng_hi):
             msg = f"{name}: range [{mm['min']}, {mm['max']}] outside [{rng_lo}, {rng_hi}]"
             failures.append(msg)
+
+    for rule in contract.sum_equals:
+        missing_rule_cols = [c for c in [*rule.parts, rule.total] if c not in table.column_names]
+        if missing_rule_cols:
+            failures.append(f"sum_equals: missing columns {missing_rule_cols}")
+            continue
+        if not rule.parts or table.num_rows == 0:
+            continue
+
+        sum_parts = table[rule.parts[0]]
+        for part_name in rule.parts[1:]:
+            sum_parts = pc.add(sum_parts, table[part_name])
+
+        mismatches = pc.not_equal(sum_parts, table[rule.total])
+        bad_mask = pc.fill_null(mismatches, True)
+        n_bad = pc.sum(pc.cast(bad_mask, pa.int64())).as_py() or 0
+        if n_bad > 0:
+            rule_str = " + ".join(rule.parts)
+            failures.append(f"sum_equals: {rule_str} != {rule.total} on {n_bad} rows")
 
     return failures
 
