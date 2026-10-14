@@ -1,0 +1,109 @@
+from pathlib import Path
+
+import pyarrow as pa
+import pytest
+
+from kenya_lakehouse.transformation.county_crosswalk import (
+    CountyMatch,
+    CrosswalkError,
+    load_aliases,
+    match_counties,
+    normalize_name,
+)
+
+
+def _make_tables(
+    census_rows: list[tuple[str, int]],
+    geo_rows: list[tuple[str, str, str]],
+) -> tuple[pa.Table, pa.Table]:
+    census_t = pa.table(
+        {
+            "county_name": pa.array([r[0] for r in census_rows], pa.string()),
+            "total": pa.array([r[1] for r in census_rows], pa.int32()),
+        }
+    )
+    geo_t = pa.table(
+        {
+            "shape_name": pa.array([r[0] for r in geo_rows], pa.string()),
+            "shape_iso": pa.array([r[1] for r in geo_rows], pa.string()),
+            "shape_id": pa.array([r[2] for r in geo_rows], pa.string()),
+        }
+    )
+    return census_t, geo_t
+
+
+def test_normalize_name() -> None:
+    assert normalize_name("Elgeyo-Marakwet") == "elgeyomarakwet"
+    assert normalize_name("Elgeyo/Marakwet") == "elgeyomarakwet"
+    assert normalize_name("Murang'a") == "muranga"
+    assert normalize_name("Taita Taveta") == "taitataveta"
+    assert normalize_name("  NAIROBI CITY  ") == "nairobicity"
+
+
+def test_load_real_alias_config() -> None:
+    aliases = load_aliases(Path("configs/crosswalks/county_aliases.yaml"))
+    assert aliases["Elgeyo/Marakwet"] == "Elgeyo-Marakwet"
+    assert aliases["Nairobi City"] == "Nairobi"
+    assert aliases["Taita/Taveta"] == "Taita Taveta"
+    assert aliases["Tharaka-Nithi"] == "Tharaka"
+
+
+def test_exact_1_to_1_matching_passes() -> None:
+    census_t, geo_t = _make_tables(
+        [("Mombasa", 1000), ("Kwale", 2000)],
+        [("Mombasa", "KE-01", "ID1"), ("Kwale", "KE-02", "ID2")],
+    )
+    matches = match_counties(census_t, geo_t, {})
+    assert len(matches) == 2
+    assert matches[0] == CountyMatch(
+        census_county_name="Kwale",
+        canonical_name="Kwale",
+        shape_iso="KE-02",
+        shape_id="ID2",
+        population_total=2000,
+    )
+
+
+def test_aliases_applied_successfully() -> None:
+    census_t, geo_t = _make_tables(
+        [("Nairobi City", 4000), ("Taita/Taveta", 300)],
+        [("Nairobi", "KE-47", "ID47"), ("Taita Taveta", "KE-06", "ID6")],
+    )
+    aliases = {"Nairobi City": "Nairobi", "Taita/Taveta": "Taita Taveta"}
+    matches = match_counties(census_t, geo_t, aliases)
+    assert len(matches) == 2
+    assert matches[0].canonical_name == "Nairobi"
+    assert matches[0].census_county_name == "Nairobi City"
+    assert matches[1].canonical_name == "Taita Taveta"
+
+
+def test_unmatched_census_county_fails_naming_leftovers() -> None:
+    census_t, geo_t = _make_tables(
+        [("Mombasa", 1000), ("Atlantis", 50)],
+        [("Mombasa", "KE-01", "ID1"), ("Kwale", "KE-02", "ID2")],
+    )
+    with pytest.raises(CrosswalkError) as exc_info:
+        match_counties(census_t, geo_t, {})
+    msg = str(exc_info.value)
+    assert "unmatched Census counties" in msg
+    assert "Atlantis" in msg
+    assert "unmatched GeoBoundaries counties" in msg
+    assert "Kwale" in msg
+
+
+def test_duplicate_census_match_fails() -> None:
+    census_t, geo_t = _make_tables(
+        [("Mombasa", 1000), ("Mombasa County", 1200)],
+        [("Mombasa", "KE-01", "ID1")],
+    )
+    aliases = {"Mombasa County": "Mombasa"}
+    with pytest.raises(CrosswalkError) as exc_info:
+        match_counties(census_t, geo_t, aliases)
+    assert "duplicate matched Census counties" in str(exc_info.value)
+
+
+def test_missing_required_column_raises_error() -> None:
+    bad_census = pa.table({"county_name": ["Mombasa"]})  # missing total
+    _, geo_t = _make_tables([], [("Mombasa", "KE-01", "ID1")])
+    with pytest.raises(CrosswalkError, match="Census table missing required column: 'total'"):
+        match_counties(bad_census, geo_t, {})

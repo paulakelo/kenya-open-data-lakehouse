@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     config_dir: Path = Path("configs/datasets")
     contract_dir: Path = Path("data_contracts")
+    crosswalk_config: Path = Path("configs/crosswalks/county_aliases.yaml")
 
 
 def get_settings() -> Settings:

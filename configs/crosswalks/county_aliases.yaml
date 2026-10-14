@@ -1,0 +1,7 @@
+# County alias mappings between KNBS census names and geoBoundaries shape names.
+# Only explicit aliases proven strictly necessary by real data are included.
+aliases:
+  "Elgeyo/Marakwet": "Elgeyo-Marakwet"
+  "Nairobi City": "Nairobi"
+  "Taita/Taveta": "Taita Taveta"
+  "Tharaka-Nithi": "Tharaka"

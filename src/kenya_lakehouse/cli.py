@@ -30,12 +30,41 @@ def main(argv: list[str] | None = None) -> int:
     bronze_p = sub.add_parser("bronze", help="Build the bronze layer from the latest raw run")
     bronze_p.add_argument("dataset")
 
+    sub.add_parser(
+        "crosswalk",
+        help="Verify 1-to-1 county crosswalk between census and geoBoundaries",
+    )
+
     args = parser.parse_args(argv)
 
     settings = get_settings()
     configure_logging(settings.log_level)
 
     try:
+        if args.command == "crosswalk":
+            from kenya_lakehouse.transformation.county_crosswalk import (
+                latest_bronze_table,
+                load_aliases,
+                match_counties,
+            )
+
+            aliases = load_aliases(settings.crosswalk_config)
+            census_table = latest_bronze_table(settings.lake_root, "knbs", "knbs_census2019_vol1")
+            geo_table = latest_bronze_table(
+                settings.lake_root, "geoboundaries", "geoboundaries_kenya_adm1"
+            )
+            matches = match_counties(census_table, geo_table, aliases)
+            print(f"{'Census Name':<20} {'Canonical Name':<20} {'ISO':<8} {'Total':>12}")
+            print("-" * 64)
+            for m in matches:
+                print(
+                    f"{m.census_county_name:<20} {m.canonical_name:<20} "
+                    f"{m.shape_iso:<8} {m.population_total:>12,}"
+                )
+            print("-" * 64)
+            print(f"Successfully matched all {len(matches)} counties 1-to-1.")
+            return 0
+
         cfg = load_dataset_config(args.dataset, settings.config_dir)
         if args.command == "ingest":
             result = run_ingestion(cfg, settings.lake_root, local_file=args.file)
@@ -44,10 +73,12 @@ def main(argv: list[str] | None = None) -> int:
             contract = load_contract(args.dataset, settings.contract_dir)
             built = build_bronze(cfg, contract, settings.lake_root)
             print(f"{built.status}: {built.rows} rows -> {built.bronze_dir}")
-    except ManualFileError as exc:
-        log.error("%s", exc)
-        return 1
-    except Exception:
+    except (ManualFileError, Exception) as exc:
+        from kenya_lakehouse.transformation.county_crosswalk import CrosswalkError
+
+        if isinstance(exc, (ManualFileError, CrosswalkError)):
+            log.error("%s", exc)
+            return 1
         log.exception("%s failed", args.command)
         return 1
     return 0
