@@ -30,9 +30,14 @@ def main(argv: list[str] | None = None) -> int:
     bronze_p = sub.add_parser("bronze", help="Build the bronze layer from the latest raw run")
     bronze_p.add_argument("dataset")
 
-    sub.add_parser(
+    crosswalk_p = sub.add_parser(
         "crosswalk",
         help="Verify 1-to-1 county crosswalk between census and geoBoundaries",
+    )
+    crosswalk_p.add_argument(
+        "--write",
+        action="store_true",
+        help="Atomically write silver/crosswalk/county_crosswalk.parquet and manifest",
     )
 
     args = parser.parse_args(argv)
@@ -46,7 +51,13 @@ def main(argv: list[str] | None = None) -> int:
                 latest_bronze_table,
                 load_aliases,
                 match_counties,
+                write_crosswalk_parquet,
             )
+
+            if args.write:
+                out_path = write_crosswalk_parquet(settings.lake_root, settings.crosswalk_config)
+                print(f"wrote: 47 rows -> {out_path}")
+                return 0
 
             aliases = load_aliases(settings.crosswalk_config)
             census_table = latest_bronze_table(settings.lake_root, "knbs", "knbs_census2019_vol1")
