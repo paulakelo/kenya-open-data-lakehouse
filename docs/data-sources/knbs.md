@@ -15,7 +15,10 @@ KNBS has no confirmed open license and restricts automated access (e.g. web scra
 - **No automated HTTP downloads:** Automated retrieval against `knbs.or.ke` is strictly forbidden in our pipelines.
 - **Manual ingestion protocol:** Users download the PDF report manually via their browser, and provide the local file path to the pipeline via `lakehouse ingest knbs_census2019_vol1 --file <path>`.
 - **Integrity verification:** The pipeline verifies the local file against magic bytes (`%PDF-`) and an expected SHA-256 fingerprint once pinned.
-- **Redistribution:** The raw PDF must **never** be committed to version control or redistributed publicly.
+- **Redistribution & Cloud Storage Policy:** 
+  - The raw PDF and derived parquet datasets must **never** be committed to version control or redistributed publicly.
+  - S3 and MinIO storage buckets are strictly configured as private repositories with Block Public Access unconditionally enforced (`block_public_acls`, `block_public_policy`, `ignore_public_acls`, `restrict_public_buckets`).
+  - IAM credentials accessing S3/MinIO follow prefix-scoped least privilege and require TLS in transit. No public read access is ever granted.
 
 ## Terms of Service & Robots.txt Verification
 

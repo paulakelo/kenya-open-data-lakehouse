@@ -22,7 +22,12 @@ class S3Store:
         if client is not None:
             self.client = client
         else:
-            ep = endpoint_url or os.getenv("AWS_ENDPOINT_URL")
+            ep = (
+                endpoint_url
+                or os.getenv("AWS_ENDPOINT_URL_S3")
+                or os.getenv("AWS_ENDPOINT_URL")
+                or os.getenv("S3_ENDPOINT_URL")
+            )
             self.client = boto3.client("s3", endpoint_url=ep)
 
     def _full_key(self, path: str) -> str:

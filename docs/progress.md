@@ -239,10 +239,66 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+---
+
+### Milestone 10: S3 and Terraform (Local-First Object Storage)
+
+- **Done:**
+  - **Phase 0 Cost & Sizing Analysis**:
+    - Measured the active data lakehouse at 30.4 MB (~0.03 GB) across raw, bronze, silver, and gold tiers.
+    - Verified AWS S3 Standard pricing ($0.023/GB-month) and AWS Free Tier (5 GB, 20,000 GETs, 2,000 PUTs). Estimated ongoing AWS costs at < $0.01/month.
+    - Established comprehensive cost model, pricing references, and teardown guides in `docs/cost.md`.
+  - **Local-First & Zero-Cost Object Storage**:
+    - Per user preference to avoid cloud subscription costs, added MinIO container service (`cgr.dev/chainguard/minio:latest`) to `compose.yaml` on `127.0.0.1:9000` (API) and `127.0.0.1:9001` (WebUI Console) with persistent named volume `kenya_lakehouse_miniodata`.
+    - Enables 100% local development, testing, and emulation of AWS S3 with $0.00 cloud spend.
+  - **Storage Protocol & Multi-Backend Abstraction (`LakeStore`)**:
+    - Created `src/kenya_lakehouse/storage/` module with `LakeStore` protocol (`write_run`, `list_runs`, `read_bytes`, `exists`).
+    - Implemented `LocalStore` wrapping POSIX atomic directory renames (`.tmp_<run>` -> `<run>`).
+    - Implemented `S3Store` wrapping `boto3` client with custom endpoint support (`S3_ENDPOINT_URL`, `AWS_ENDPOINT_URL`).
+    - Implemented `get_store` factory dispatching transparently between local filesystem paths and `s3://` URIs.
+    - Refactored `ingestion/runner.py`, `transformation/bronze_runner.py`, and `cli.py` to consume `LakeStore`.
+  - **Manifest-Last Commit Pattern for S3/MinIO**:
+    - Solved object storage atomicity without directory rename by uploading all payload data files first and `_manifest.json` last as the atomic commit marker.
+    - `list_runs` inspects `head_object` for `_manifest.json`; uncommitted, failed, or partial uploads remain completely invisible to consumers.
+  - **Infrastructure as Code (OpenTofu / Terraform)**:
+    - Structured `infra/terraform/` with `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, and `terraform.tfvars.example`.
+    - Provisioned resources:
+      - `aws_s3_bucket.lake`: Root analytical lake bucket.
+      - `aws_s3_bucket_public_access_block.lake`: Unconditionally blocks all public ACLs and policies.
+      - `aws_s3_bucket_versioning.lake`: Enabled for point-in-time recovery and lineage tracking.
+      - `aws_s3_bucket_server_side_encryption_configuration.lake`: Default AES256 server-side encryption.
+      - `aws_s3_bucket_lifecycle_configuration.lake`: Aborts incomplete multipart uploads after 7 days and expires non-current versions of silver/gold data after 90 days.
+      - `aws_s3_bucket_policy.enforce_tls`: Enforces HTTPS/TLS in transit when targeting live AWS.
+      - `aws_iam_user.pipeline` & `aws_iam_policy.pipeline_least_privilege`: Prefix-scoped least-privilege IAM policy allowing `GetObject` and `PutObject` on `raw/*`, `bronze/*`, `silver/*`, `gold/*`, strictly omitting `DeleteObject`.
+      - `aws_budgets_budget.lake_budget`: Cost guardrail triggering alerts at 80% and 100% of $5 monthly budget limit when running on AWS.
+      - Dynamic local emulation support: Parameterized `s3_endpoint`, allowing standard Terraform AWS provider to target local MinIO with path-style addressing.
+  - **Data Compliance & Security**:
+    - Updated `docs/data-sources/knbs.md` and `README.md`: KNBS data has no confirmed open license; buckets remain strictly private with Block Public Access permanently enforced.
+  - **Architecture Decision Record**:
+    - Added `docs/decisions/local-terraform-state.md` explaining why local state is chosen over remote backends for local-first zero-cost reproducibility.
+  - **Comprehensive Test Suite**:
+    - Unit tests (`tests/unit/test_storage.py`): 5 unit tests verifying `LocalStore`, `S3Store` with `moto[s3]`, manifest-last ordering, failure injection (crash before manifest = invisible run), and factory dispatch.
+    - Integration tests (`tests/integration/test_minio_storage.py`): Live end-to-end integration test against local MinIO container verifying real bucket creation, object uploads, atomic manifest check, and cleanup.
+- **Evidence:**
+  - `tofu fmt -check infra/terraform`: Clean formatting.
+  - `tofu init -backend=false && tofu validate infra/terraform`: `Success! The configuration is valid.` with 0 warnings.
+  - `tofu plan -var="s3_endpoint=http://127.0.0.1:9000"`: 8 resources planned (`+8 to add, 0 to change, 0 to destroy`).
+  - `make check`: 100% green (112 unit tests passing, strict mypy clean, ruff format/lint clean, dbt-ci PASS=60).
+  - `tests/integration/test_minio_storage.py`: PASSED against local MinIO container (`http://127.0.0.1:9000`).
+  - Cloud spend: Exactly $0.00. No `terraform apply` executed against live AWS.
+- **Decisions:**
+  - Local MinIO container: Provides complete S3 API and Terraform provider parity for local development without requiring AWS subscriptions or recurring fees.
+  - Manifest-last commit pattern: Solves S3/MinIO eventual consistency and lack of directory renames without introducing heavyweight external lock tables.
+  - Local Terraform state: Prevents chicken-and-egg bootstrap cycles and keeps local execution independent of external cloud services, while `.gitignore` strictly protects state files from source control.
+  - Immutable raw/bronze policy: IAM policy strictly excludes `s3:DeleteObject`, ensuring analytical data cannot be accidentally deleted by pipeline jobs.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 10: S3 and Terraform:**
-   - Live AWS cost check and verification.
-   - Design Terraform infrastructure for remote object storage on S3 with least-privilege IAM and local equivalent (MinIO/LocalStack).
-   - Maintain full local-first lakehouse compatibility.
+1. **Milestone 11: Airflow Orchestration:**
+   - Version check: Determine compatible, modern Apache Airflow release for Python 3.11+.
+   - Set up local Airflow container / runner (via `compose.yaml` or standalone local executor).
+   - Author DAGs orchestrating ingestion -> bronze -> crosswalk -> dbt silver/gold -> serving load.
+   - STOP at the gate after version check.
 

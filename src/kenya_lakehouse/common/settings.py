@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     loader_database_url: str | None = None
     reader_database_url: str | None = None
 
+    aws_endpoint_url: str | None = None
+    s3_endpoint_url: str | None = None
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+    aws_region: str = "eu-west-1"
+
 
 def get_settings() -> Settings:
     return Settings()

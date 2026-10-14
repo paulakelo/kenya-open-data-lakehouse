@@ -13,6 +13,9 @@ provider "aws" {
   skip_metadata_api_check     = var.s3_endpoint != "" ? true : false
   skip_requesting_account_id  = var.s3_endpoint != "" ? true : false
 
+  access_key = var.s3_endpoint != "" ? "mock_access_key" : null
+  secret_key = var.s3_endpoint != "" ? "mock_secret_key" : null
+
   default_tags {
     tags = {
       Project     = "KenyaOpenDataLakehouse"
@@ -67,6 +70,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "lake" {
   rule {
     id     = "abort-incomplete-multipart-uploads"
     status = "Enabled"
+
+    filter {}
 
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
