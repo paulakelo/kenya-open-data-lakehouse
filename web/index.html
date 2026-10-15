@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kenya Open Data Lakehouse | Interactive Spatial Map</title>
+  <meta name="description" content="Explore demographic, economic, and spatial indicators for all 47 Kenyan counties backed by PostGIS and Go Serving API.">
+  
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header id="main-header" class="glass-panel">
+    <div class="brand">
+      <div class="logo-indicator pulse"></div>
+      <div class="brand-text">
+        <h1 id="app-title">Kenya Open Data Lakehouse</h1>
+        <p class="subtitle">PostGIS Spatial Serving &amp; 47-County Demographics</p>
+      </div>
+    </div>
+
+    <!-- Active Metric Switcher Tabs -->
+    <nav class="metric-nav" aria-label="Metric Selection">
+      <button class="nav-btn active" data-metric="density" id="btn-metric-density">
+        <span class="icon">👥</span> Density <small>(/km²)</small>
+      </button>
+      <button class="nav-btn" data-metric="gcp" id="btn-metric-gcp">
+        <span class="icon">📈</span> GCP 2024 <small>(KSh M)</small>
+      </button>
+      <button class="nav-btn" data-metric="population" id="btn-metric-population">
+        <span class="icon">🏛️</span> Population <small>(2019)</small>
+      </button>
+      <button class="nav-btn" data-metric="area" id="btn-metric-area">
+        <span class="icon">🗺️</span> Land Area <small>(km²)</small>
+      </button>
+    </nav>
+
+    <!-- Header Actions & Search -->
+    <div class="header-actions">
+      <div class="search-box">
+        <input type="text" id="county-search" placeholder="Search county..." autocomplete="off">
+        <span class="search-icon">🔍</span>
+        <div id="search-results" class="search-dropdown hidden"></div>
+      </div>
+      <div id="api-status-badge" class="badge badge-loading" title="Checking Go Serving API status">
+        <span class="status-dot"></span>
+        <span class="status-text">Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Application Container -->
+  <main id="app-container">
+    <!-- Map Container -->
+    <div id="map-container">
+      <div id="map"></div>
+
+      <!-- Quick National Stats Banner -->
+      <aside id="kpi-banner" class="glass-panel">
+        <div class="kpi-card" id="kpi-pop">
+          <span class="kpi-label">National Population</span>
+          <strong class="kpi-value" id="val-nat-pop">47,564,296</strong>
+          <span class="kpi-sub">KNBS Census 2019</span>
+        </div>
+        <div class="kpi-divider"></div>
+        <div class="kpi-card" id="kpi-gcp">
+          <span class="kpi-label">2024 National GCP</span>
+          <strong class="kpi-value" id="val-nat-gcp">KSh 14.97 T</strong>
+          <span class="kpi-sub">Gross County Product 2025</span>
+        </div>
+        <div class="kpi-divider"></div>
+        <div class="kpi-card" id="kpi-counties">
+          <span class="kpi-label">Administrative Units</span>
+          <strong class="kpi-value" id="val-nat-counties">47 Counties</strong>
+          <span class="kpi-sub">geoBoundaries ADM1</span>
+        </div>
+      </aside>
+
+      <!-- Floating Map Legend -->
+      <section id="map-legend" class="glass-panel">
+        <div class="legend-header">
+          <span class="legend-title" id="legend-metric-label">Population Density</span>
+          <span class="legend-unit" id="legend-metric-unit">people / km²</span>
+        </div>
+        <div class="legend-gradient-bar" id="legend-bar"></div>
+        <div class="legend-scale-labels">
+          <span id="legend-min">0</span>
+          <span id="legend-mid">Mid</span>
+          <span id="legend-max">Max</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- County Detail Deep Dive Inspector Drawer -->
+    <section id="county-drawer" class="glass-panel closed" aria-label="County Inspector">
+      <button id="close-drawer-btn" class="close-btn" aria-label="Close Inspector">&times;</button>
+      
+      <div id="drawer-content">
+        <!-- County Header Section -->
+        <div class="county-drawer-header">
+          <span class="county-iso-chip" id="drawer-county-iso">KE-30</span>
+          <h2 id="drawer-county-name">Nairobi</h2>
+          <p class="county-alias" id="drawer-county-aliases">KNBS: Nairobi City | geoBoundaries ADM1</p>
+        </div>
+
+        <!-- Primary KPI Metrics Grid -->
+        <div class="drawer-stats-grid">
+          <div class="drawer-stat-card">
+            <span class="stat-label">Total Population</span>
+            <strong class="stat-value" id="drawer-stat-pop">-</strong>
+            <span class="stat-hint" id="drawer-stat-pop-rank">Rank: -</span>
+          </div>
+          <div class="drawer-stat-card">
+            <span class="stat-label">2024 Nominal GCP</span>
+            <strong class="stat-value" id="drawer-stat-gcp">-</strong>
+            <span class="stat-hint" id="drawer-stat-gcp-share">- of National Total</span>
+          </div>
+          <div class="drawer-stat-card">
+            <span class="stat-label">Land Area</span>
+            <strong class="stat-value" id="drawer-stat-area">-</strong>
+            <span class="stat-hint">WGS84 Ellipsoid</span>
+          </div>
+          <div class="drawer-stat-card">
+            <span class="stat-label">Population Density</span>
+            <strong class="stat-value" id="drawer-stat-density">-</strong>
+            <span class="stat-hint">per sq km</span>
+          </div>
+        </div>
+
+        <!-- Demographics Breakdown -->
+        <div class="drawer-section">
+          <h3 class="section-title">2019 Census Gender Breakdown</h3>
+          <div class="gender-bar-container">
+            <div class="gender-bar-segment male" id="bar-male" title="Male" style="width: 50%;"></div>
+            <div class="gender-bar-segment female" id="bar-female" title="Female" style="width: 50%;"></div>
+          </div>
+          <div class="gender-legend">
+            <span><strong id="val-male">-</strong> Male</span>
+            <span><strong id="val-female">-</strong> Female</span>
+            <span><strong id="val-intersex">-</strong> Intersex</span>
+          </div>
+        </div>
+
+        <!-- GCP Economic Trajectory (2020-2024) -->
+        <div class="drawer-section">
+          <h3 class="section-title">Nominal GCP Trend (2020–2024)</h3>
+          <p class="section-desc">KSh Million (Current Prices)</p>
+          <div id="gcp-trend-chart" class="mini-chart-container"></div>
+        </div>
+
+        <!-- PostGIS Topological Neighbors -->
+        <div class="drawer-section">
+          <h3 class="section-title">Bordering Counties (PostGIS ST_Touches)</h3>
+          <p class="section-desc">Click neighbor to pan &amp; inspect</p>
+          <div id="drawer-neighbors-list" class="neighbors-chips-container">
+            <span class="loading-hint">Loading shared boundaries...</span>
+          </div>
+        </div>
+
+        <!-- Spatial Metadata -->
+        <div class="drawer-section spatial-meta-section">
+          <h3 class="section-title">Spatial Footprint</h3>
+          <div class="meta-row">
+            <span>Centroid:</span>
+            <strong id="drawer-centroid">-</strong>
+          </div>
+          <div class="meta-row">
+            <span>Bounding Box:</span>
+            <strong id="drawer-bbox">-</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

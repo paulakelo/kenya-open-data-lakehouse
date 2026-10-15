@@ -22,7 +22,7 @@ This document is the repository's single source of truth for completed milestone
 | **M11: Airflow Orchestration** | Done | Isolated Airflow venv, idempotent automated/manual DAGs, contract integration | `make check`, `make airflow-test` (7 passed), `test_airflow_idempotency.py` |
 | **M12: PostGIS & Spatial Serving** | Done | PostGIS 3.5, stored MultiPolygon geom, GiST index, spatial views, GeoJSON FeatureCollection | `make check`, `make test-integration` (9 passed), spatial views |
 | **M13: Go Serving API** | Done | High-performance Go microservice, pgxpool, Go 1.22 stdlib routing, GeoJSON streaming | `make check`, `make api-test` (11 passed with -race), live curl probes |
-| **M14: Interactive Frontend Map** | Pending | Rich spatial web map, county choropleth, demographics charts | Upcoming |
+| **M14: Interactive Frontend Map** | Done | Rich Leaflet choropleth, PostGIS GeoJSON streaming, county inspector drawer, SVG charts | `make check`, HTTP probe tests, browser app |
 
 ---
 
@@ -454,10 +454,55 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 14: Interactive Frontend Map
+
+- **Done:**
+  - **Modern Vanilla Architecture (`web/`)**:
+    - Created clean, semantic HTML5, Vanilla CSS, and modern Vanilla JavaScript spatial application (`web/index.html`, `web/style.css`, `web/app.js`).
+    - Zero heavy JS framework build steps or node_modules bloat; integrates directly with the Go Serving API.
+  - **Aesthetics & Design System**:
+    - Dark-mode glassmorphic interface (`backdrop-filter: blur(16px)`, slate/sapphire palette, typography powered by Google Fonts `Inter` and `Outfit`).
+    - Responsive layout with glassmorphic top navigation bar, national KPI metric cards (National Population: 47,564,296; 2024 GCP: KSh 14.97 Trillion; 47 Counties), floating dynamic legend, and slide-in county inspector drawer.
+    - Subtle micro-animations: pulsating API connectivity badge, smooth hover elevations, interactive county highlights.
+  - **Leaflet Spatial Choropleth Engine**:
+    - CartoDB Dark Matter basemap tiles (`dark_all`) providing high contrast for thematic layers.
+    - Streams all 47 county boundaries and attributes directly from Go API endpoint `GET /api/v1/spatial/counties.geojson`.
+    - Dynamic multi-metric choropleth switcher:
+      - **Population Density**: people/km² from 2019 Census Table 2.2 with logarithmic color scaling (distinguishing high-density centers like Nairobi/Mombasa from expansive northern counties).
+      - **Gross County Product (2024)**: Nominal GCP in KSh Million from KNBS Gross County Product 2025.
+      - **Total Population**: 2019 Census counts.
+      - **County Land Area**: km² measured on WGS84 spheroid via PostGIS `ST_Area`.
+    - Sticky interactive tooltips on hover displaying County Name, ISO code, selected metric value, and nationwide rank (`#X of 47`).
+  - **Deep-Dive County Inspector Drawer**:
+    - Slides in from right on county click or search selection with CSS cubic-bezier transition.
+    - Metric Cards: Population, 2024 GCP with national share percentage, Land Area, Population Density.
+    - Gender Breakdown: Proportional male vs female vs intersex distribution bar with exact counts.
+    - **5-Year GCP Trend Chart (2020–2024)**: Dynamically rendered SVG bar chart with gradient fills and tooltips displaying economic progression.
+    - **PostGIS Topological Neighbors (`ST_Touches`)**: Interactive tags showing bordering counties and exact shared boundary lengths in km. Clicking any neighbor chip automatically flies to that county and updates the inspector drawer!
+    - Spatial Footprint: Centroid coordinates and bounding box coordinates.
+  - **County Search & Filter**:
+    - Autocomplete search input in header filtering 47 counties by name or ISO code.
+    - Instant zoom and selection on search item click.
+  - **Unified Static & API Serving**:
+    - Integrated static file serving into the Go binary (`services/api/internal/handler/handler.go`), allowing `http://localhost:8000/` to serve both the web frontend and the `/api/v1/...` REST/GeoJSON endpoints from a single 15 MB binary with zero CORS configuration required.
+- **Evidence:**
+  - `make check`: 100% green across all tiers (Ruff clean, strict Mypy clean, 114 Python unit tests, 60 dbt tests, 7 Airflow tests, 11 Go API tests with `-race`).
+  - Live probe test:
+    - `GET /`: 200 OK (`text/html`) with all core DOM containers present.
+    - `GET /style.css`: 200 OK (`text/css`) in 158 µs.
+    - `GET /app.js`: 200 OK (`text/javascript`) in 411 µs.
+    - `GET /api/v1/spatial/counties.geojson`: 200 OK (47 counties, valid RFC 7946 FeatureCollection).
+    - `GET /api/v1/counties/KE-30`: 200 OK (Nairobi profile + 5-year GCP history + neighbors).
+  - Live browser accessibility: Tested and running live on `http://localhost:8000`.
+- **Decisions:**
+  - Vanilla JS + Leaflet: Eliminates framework churn, build steps, and bundling complexity while delivering immediate rendering performance and complete styling freedom.
+  - Embedded / Unified Serving: Hosting static files directly from the Go API binary simplifies operational deployment to a single process.
+  - Client-Side Logarithmic Scaling: For heavily skewed metrics (population density and GCP), logarithmic color binning provides visually meaningful contrasts across both dense urban hubs and rural rangeland counties.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 14: Interactive Frontend Map:**
-   - Single-page application or interactive dashboard visualizing Kenya county profiles.
-   - Interactive choropleth layers: 2019 Population Density, 2024 Gross County Product, Population Growth.
-   - County inspector drawer displaying demographics, 2020–2024 GCP chart, and bordering neighbors.
-   - Seamless consumption of Go Serving API (`/api/v1/spatial/counties.geojson` and `/api/v1/counties/{iso}`).
+1. **Portfolio Finalization & Packaging:**
+   - Multi-stage Dockerfile packaging the Go API and static web map into a minimal container (`scratch` or `alpine`).
+   - Project showcase documentation, screenshots, and architecture diagrams in `README.md`.

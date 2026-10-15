@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -42,6 +43,18 @@ func RegisterRoutes(pool *pgxpool.Pool, cfg *config.Config) http.Handler {
 
 	// 4. National indicators endpoint
 	mux.HandleFunc("GET /api/v1/national/indicators", h.ListNationalIndicators)
+
+	// 5. Static Web Frontend (if web directory present)
+	var webDir string
+	for _, candidate := range []string{"web", "../../web", "../web"} {
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+			webDir = candidate
+			break
+		}
+	}
+	if webDir != "" {
+		mux.Handle("GET /", http.FileServer(http.Dir(webDir)))
+	}
 
 	// Chain middlewares: Recover -> CORS -> Logging -> Mux
 	var handler http.Handler = mux
