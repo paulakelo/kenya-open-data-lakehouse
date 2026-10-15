@@ -54,3 +54,6 @@ pipelines/airflow/*.log
 
 # Go artifacts
 services/api/bin/
+
+# Offline milestone deep-dives
+docs/milestones/
