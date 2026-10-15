@@ -75,12 +75,26 @@ function initMap() {
     zoomControl: true
   });
 
-  // Dark Matter basemap tiles from CartoDB
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://carto.com/">CARTO</a>, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    subdomains: 'abcd',
-    maxZoom: 19
-  }).addTo(state.map);
+  // Basemap Tile Layer
+  // Note: CARTO now enforces an "API KEY REQUIRED" watermark for all anonymous tile requests.
+  // We use OpenStreetMap with a tuned dark-mode CSS filter by default for a 100% free, open,
+  // zero-watermark experience. If a CARTO API key is provided (?carto_key=... or localStorage), it is used instead.
+  const urlParams = new URLSearchParams(window.location.search);
+  const cartoKey = urlParams.get('carto_key') || localStorage.getItem('carto_api_key');
+
+  if (cartoKey) {
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?api_key=${cartoKey}`, {
+      attribution: '&copy; <a href="https://carto.com/" target="_blank" rel="noopener">CARTO</a>, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(state.map);
+  } else {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      className: 'dark-tiles'
+    }).addTo(state.map);
+  }
 }
 
 // 4. API Health Probe
