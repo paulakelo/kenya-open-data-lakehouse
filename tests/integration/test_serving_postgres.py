@@ -144,3 +144,170 @@ def test_reader_role_cannot_insert() -> None:
                 """,
                 ("KE-99", "Fake", "Fake", "FAKE", "FAKE-99", b"fake"),
             )
+
+
+def test_postgis_extension_and_gist_index() -> None:
+    urls = get_db_urls()
+    if urls is None:
+        pytest.skip("PostgreSQL test database not available")
+
+    db_url, loader_url, _ = urls
+    apply_migrations(db_url)
+    load_gold_to_postgres(loader_url)
+
+    with psycopg.connect(db_url) as conn, conn.cursor() as cur:
+        # 1. PostGIS extension is installed
+        cur.execute("SELECT PostGIS_Full_Version();")
+        postgis_ver = cur.fetchone()
+        assert postgis_ver is not None
+        assert "POSTGIS" in str(postgis_ver[0])
+
+        # 2. GiST spatial index exists on dim_county(geom)
+        cur.execute(
+            """
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = 'serving'
+              AND tablename = 'dim_county'
+              AND indexname = 'idx_dim_county_geom';
+            """
+        )
+        idx_row = cur.fetchone()
+        assert idx_row is not None
+        assert "using gist (geom)" in str(idx_row[1]).lower()
+
+        # 3. Geometry type and SRID invariant: exactly 47 MultiPolygons in EPSG:4326
+        cur.execute(
+            """
+            SELECT count(*)
+            FROM serving.dim_county
+            WHERE ST_GeometryType(geom) = 'ST_MultiPolygon'
+              AND ST_SRID(geom) = 4326
+              AND ST_IsValid(geom) = true;
+            """
+        )
+        geom_count = cur.fetchone()
+        assert geom_count is not None
+        assert int(geom_count[0]) == 47
+
+
+def test_spatial_views_and_geojson_collection() -> None:
+    urls = get_db_urls()
+    if urls is None:
+        pytest.skip("PostgreSQL test database not available")
+
+    db_url, loader_url, reader_url = urls
+    apply_migrations(db_url)
+    load_gold_to_postgres(loader_url)
+
+    with psycopg.connect(reader_url) as conn, conn.cursor() as cur:
+        # 1. Analytical spatial view: v_county_spatial
+        cur.execute(
+            """
+            SELECT
+                count(*),
+                min(area_sq_km),
+                max(area_sq_km),
+                min(population_density_per_sq_km),
+                max(population_density_per_sq_km)
+            FROM serving.v_county_spatial;
+            """
+        )
+        row = cur.fetchone()
+        assert row is not None
+        count, min_area, max_area, min_density, max_density = row
+        assert count == 47
+        assert float(min_area) > 200.0  # Smallest is Mombasa (~226 km2)
+        assert float(max_area) > 70000.0  # Largest is Marsabit (~75,925 km2)
+        assert float(min_density) > 5.0
+        assert float(max_density) > 5000.0  # Nairobi & Mombasa > 5000/km2
+
+        # Verify coordinates inside Kenya bounding box (approx 33.9E to 41.9E, 4.7S to 5.5N)
+        cur.execute(
+            """
+            SELECT count(*)
+            FROM serving.v_county_spatial
+            WHERE centroid_longitude BETWEEN 33.5 AND 42.0
+              AND centroid_latitude BETWEEN -5.0 AND 5.5;
+            """
+        )
+        bbox_count = cur.fetchone()
+        assert bbox_count is not None
+        assert int(bbox_count[0]) == 47
+
+        # 2. RFC 7946 GeoJSON FeatureCollection: v_county_geojson_collection
+        cur.execute("SELECT feature_collection FROM serving.v_county_geojson_collection;")
+        fc_row = cur.fetchone()
+        assert fc_row is not None
+        fc: dict[str, Any] = fc_row[0]
+        assert fc["type"] == "FeatureCollection"
+        features: list[dict[str, Any]] = fc["features"]
+        assert len(features) == 47
+
+        # Sample feature validation
+        first_feat = features[0]
+        assert first_feat["type"] == "Feature"
+        assert first_feat["id"].startswith("KE-")
+        assert first_feat["geometry"]["type"] == "MultiPolygon"
+        assert "population_2019" in first_feat["properties"]
+        assert "gcp_2024_ksh_million" in first_feat["properties"]
+        assert "area_sq_km" in first_feat["properties"]
+        assert "centroid" in first_feat["properties"]
+
+        # 3. Topological County Adjacencies: v_county_neighbors
+        cur.execute("SELECT count(*) FROM serving.v_county_neighbors;")
+        neighbor_cnt = cur.fetchone()
+        assert neighbor_cnt is not None
+        assert int(neighbor_cnt[0]) == 244  # Exactly 122 reciprocal county boundary borders
+
+        # Specific known topological borders
+        cur.execute(
+            """
+            SELECT neighbor_name, shared_boundary_km
+            FROM serving.v_county_neighbors
+            WHERE county_name = 'Nairobi'
+            ORDER BY neighbor_name;
+            """
+        )
+        nairobi_neighbors = {r[0]: float(r[1]) for r in cur.fetchall()}
+        assert "Kiambu" in nairobi_neighbors
+        assert "Machakos" in nairobi_neighbors
+        assert nairobi_neighbors["Kiambu"] > 0
+        assert nairobi_neighbors["Machakos"] > 0
+
+
+def test_spatial_safety_checks_negative() -> None:
+    """Negative tests: verify PostGIS check constraints and WKB parsers reject invalid data."""
+    import shapely
+    from psycopg.errors import CheckViolation, InternalError_
+    from shapely.wkt import loads
+
+    urls = get_db_urls()
+    if urls is None:
+        pytest.skip("PostgreSQL test database not available")
+
+    db_url, _, _ = urls
+
+    with psycopg.connect(db_url) as conn:
+        # Negative test 1: Self-intersecting bowtie polygon violates chk_dim_county_geom_valid
+        bowtie = loads("POLYGON((0 0, 2 2, 2 0, 0 2, 0 0))")
+        with pytest.raises(CheckViolation), conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO serving.dim_county
+                (county_iso, county_name, census_county_name, gcp_county_name, shape_id, geometry)
+                VALUES ('KE-98', 'Bowtie County', 'Bowtie', 'BOWTIE', 'BOWTIE_01', %s);
+                """,
+                (shapely.to_wkb(bowtie),),
+            )
+
+        # Negative test 2: Corrupted binary bytes violate WKB parser in ST_GeomFromWKB
+        with pytest.raises(InternalError_), conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO serving.dim_county
+                (county_iso, county_name, census_county_name, gcp_county_name, shape_id, geometry)
+                VALUES ('KE-99', 'Corrupt WKB County', 'Corrupt', 'CORRUPT', 'CORRUPT_01', %s);
+                """,
+                (b"\x01\x02\x03\x04\x05",),
+            )

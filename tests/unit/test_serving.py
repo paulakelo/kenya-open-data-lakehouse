@@ -12,6 +12,7 @@ from kenya_lakehouse.serving.migrate import (
 
 
 def test_get_migration_files_ordering(tmp_path: Path) -> None:
+    (tmp_path / "004_enable_postgis.sql").write_text("SELECT 4;", encoding="utf-8")
     (tmp_path / "002_create_tables.sql").write_text("SELECT 2;", encoding="utf-8")
     (tmp_path / "001_create_schema.sql").write_text("SELECT 1;", encoding="utf-8")
     (tmp_path / "003_create_views.sql").write_text("SELECT 3;", encoding="utf-8")
@@ -24,6 +25,19 @@ def test_get_migration_files_ordering(tmp_path: Path) -> None:
         "001_create_schema.sql",
         "002_create_tables.sql",
         "003_create_views.sql",
+        "004_enable_postgis.sql",
+    ]
+
+
+def test_repo_migration_files_discoverable() -> None:
+    repo_migrations = Path("db/migrations")
+    files = get_migration_files(repo_migrations)
+    file_names = [f.name for f in files]
+    assert file_names == [
+        "001_create_schema_and_roles.sql",
+        "002_create_serving_tables.sql",
+        "003_create_serving_views.sql",
+        "004_enable_postgis_and_spatial_serving.sql",
     ]
 
 

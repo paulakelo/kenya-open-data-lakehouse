@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: docker.io/library/postgres:17-alpine
+    image: docker.io/postgis/postgis:17-3.5-alpine
     container_name: kenya_lakehouse_postgres
     restart: unless-stopped
     ports:

@@ -20,7 +20,8 @@ This document is the repository's single source of truth for completed milestone
 | **M9: PostgreSQL Serving Layer** | Done | Podman/Docker Compose, SQL migrations, atomic swap loader, role security | `make check`, `lakehouse db-migrate`, `lakehouse serve-load`, integration tests |
 | **M10: S3 and Terraform** | Done | Remote object storage on S3, local MinIO equivalent, least-privilege Terraform | `tofu validate/plan`, `test_minio_storage.py`, `LakeStore` abstraction |
 | **M11: Airflow Orchestration** | Done | Isolated Airflow venv, idempotent automated/manual DAGs, contract integration | `make check`, `make airflow-test` (7 passed), `test_airflow_idempotency.py` |
-| **M12: PostGIS & Spatial Serving** | Pending | PostGIS spatial queries, GeoJSON serving views, spatial indexing | Upcoming |
+| **M12: PostGIS & Spatial Serving** | Done | PostGIS 3.5, stored MultiPolygon geom, GiST index, spatial views, GeoJSON FeatureCollection | `make check`, `make test-integration` (9 passed), spatial views |
+| **M13: Go Serving API** | Pending | Lightweight Go REST & GeoJSON backend exposing lakehouse serving layer | Upcoming |
 
 ---
 
@@ -353,14 +354,65 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 12: PostGIS & Spatial Serving Layer
+
+- **Done:**
+  - **Container Upgrade to PostGIS 3.5**:
+    - Upgraded `compose.yaml` postgres service to official `docker.io/postgis/postgis:17-3.5-alpine` (PostgreSQL 17.4 + PostGIS 3.5.7, GEOS 3.14.1, PROJ 9.8.1).
+    - Preserved local zero-conflict port binding on `127.0.0.1:5433` and persistent volume data.
+  - **Spatial Migration (`db/migrations/004_enable_postgis_and_spatial_serving.sql`)**:
+    - Extension enablement: `CREATE EXTENSION IF NOT EXISTS postgis;`.
+    - PostGIS Geometry Column: Added `geom GEOMETRY(MultiPolygon, 4326) GENERATED ALWAYS AS (ST_Multi(ST_GeomFromWKB(geometry, 4326))) STORED` to `serving.dim_county`.
+      - Leverages PostgreSQL stored generated column to compute and validate PostGIS spatial objects directly from bronze/gold WKB bytes on disk.
+      - Standardizes all geometries (polygons and multipolygons) into `MultiPolygon` via `ST_Multi`, guaranteeing uniform spatial types for downstream GIS clients.
+      - Requires zero modifications to the existing PyArrow binary `COPY` streaming loader in `loader.py`.
+    - Database Spatial Integrity Constraints:
+      - `CONSTRAINT chk_dim_county_geom_valid CHECK (ST_IsValid(geom))` guarantees corrupt or self-intersecting geometries are rejected before commit.
+    - Spatial Indexing:
+      - `CREATE INDEX IF NOT EXISTS idx_dim_county_geom ON serving.dim_county USING GIST (geom)` enabling fast bounding box, intersection, and nearest-neighbor spatial queries.
+  - **Spatial Serving Views**:
+    - `serving.v_county_spatial`: Joins dimensional and fact metrics, enriching them with calculated geodesic area in km² (`ST_Area(geom::geography) / 1000000.0`), 2019 population density per km², centroid coordinates (`ST_Centroid`), bounding box limits (`ST_XMin`, `ST_YMin`, `ST_XMax`, `ST_YMax`), PostGIS geometry, and individual GeoJSON geometry (`ST_AsGeoJSON`).
+    - `serving.v_county_geojson_feature`: Formats each county as an RFC 7946 compliant GeoJSON Feature with rich properties (ISO, name, 2019 census population, 2024 GCP, area, density, centroid, bbox).
+    - `serving.v_county_geojson_collection`: Aggregates all 47 counties into an RFC 7946 FeatureCollection, allowing backend APIs (e.g. Go) and web clients to retrieve the complete thematic map dataset in a single sub-millisecond query.
+    - `serving.v_county_neighbors`: Computes topological county border sharing using `ST_Touches(a.geom, b.geom)` and exact shared boundary lengths in km (`ST_Length(ST_Intersection(a.geom, b.geom)::geography) / 1000.0`).
+  - **Security & Privileges**:
+    - Granted SELECT permissions on all spatial views to read-only role `lakehouse_reader` and ETL role `lakehouse_loader`.
+    - Verified `lakehouse_reader` cannot alter or mutate spatial tables or views.
+  - **Documentation**:
+    - Updated `docs/serving.md` with PostGIS container specifications, migration 004 documentation, and sample SQL queries for spatial metrics, GeoJSON FeatureCollections, and topological neighbors.
+  - **Testing Suite**:
+    - Unit tests (`tests/unit/test_serving.py`): 7 unit tests verifying discovery, sorting, and execution of all 4 SQL migrations.
+    - Integration tests (`tests/integration/test_serving_postgres.py`):
+      - `test_postgis_extension_and_gist_index`: Verifies PostGIS 3.5 is active, GiST index is present, and all 47 county geometries are valid `ST_MultiPolygon` in EPSG:4326.
+      - `test_spatial_views_and_geojson_collection`: Verifies `v_county_spatial` (positive area, expected bounds, density calculations), `v_county_geojson_collection` (RFC 7946 compliance with 47 features), and `v_county_neighbors` (244 reciprocal border pairs, Nairobi touching Kiambu & Machakos).
+      - `test_spatial_safety_checks_negative`: Negative tests proving self-intersecting polygons raise `CheckViolation` on `chk_dim_county_geom_valid` and corrupted WKB bytes raise `InternalError_` in the PostGIS parser.
+- **Evidence:**
+  - `make check`: 100% green (113 unit tests, 60 dbt tests, 7 Airflow tests, ruff, mypy strict).
+  - `make test-integration`: 9/9 integration tests passing (PostGIS, GiST index, spatial views, GeoJSON FeatureCollection, negative checks, MinIO, World Bank live).
+  - PostGIS version query: `POSTGIS="3.5.7 0" [EXTENSION] PGSQL="170" GEOS="3.14.1" PROJ="9.8.1"`.
+  - Spatial metric spot checks:
+    - Densest counties: Nairobi (704.86 km², 6,238.18 people/km²), Mombasa (226.49 km², 5,335.07 people/km²), Vihiga (559.17 km², 1,055.15 people/km²).
+    - Largest counties by area: Marsabit (75,924.89 km²), Turkana (69,748.91 km²), Wajir (56,706.81 km²).
+    - Neighbor adjacency count: 244 directed boundary pairs (122 mutual borders).
+  - Negative tests verified: Bowtie polygon rejected with `CheckViolation`; corrupted WKB rejected with `InternalError_`.
+- **Decisions:**
+  - Stored Generated Column for PostGIS Geometry: Keeps the Parquet-to-PostgreSQL binary COPY pipeline simple and fast, avoiding Python-side geometry parsing overhead while guaranteeing physical PostGIS geometries with GiST indexing in PostgreSQL.
+  - `ST_Multi` Standardization: Elevates all single Polygons to MultiPolygons, avoiding heterogeneous geometry collection handling in GIS web clients.
+  - In-Database RFC 7946 GeoJSON Aggregation: Aggregating the FeatureCollection in PostGIS using `jsonb_build_object` and `jsonb_agg` produces pre-serialized GeoJSON directly in PostgreSQL, minimizing serialization latency in the serving API.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 12: PostGIS & Spatial Serving:**
-   - Enable PostGIS extension on PostgreSQL container.
-   - Spatial migrations: convert WKB geometries to PostGIS `GEOMETRY(MultiPolygon, 4326)` with spatial GiST indexing.
-   - Analytical spatial queries and spatial views (e.g. `ST_AsGeoJSON`, bounding boxes, centroids).
-   - Spatial serving contract and integration tests.
-2. **Milestone 13: Go Serving API:**
-   - Lightweight, performant Go backend exposing REST/JSON and GeoJSON endpoints.
-3. **Milestone 14: Interactive Frontend Map:**
-   - Responsive web map visualizing Kenya county profiles, demographics, and economic data.
+1. **Milestone 13: Go Serving API:**
+   - Lightweight, idiomatic Go HTTP server (standard library `net/http` or minimal router).
+   - Endpoints:
+     - Health / readiness (`/healthz`).
+     - Counties list and summary profile (`/api/v1/counties`).
+     - Single county detail (`/api/v1/counties/{iso}`).
+     - GeoJSON endpoints (`/api/v1/spatial/counties.geojson`, `/api/v1/spatial/counties/{iso}.geojson`).
+     - Neighbor topology endpoint (`/api/v1/spatial/neighbors/{iso}`).
+   - Connection pooling with `pgx` or `database/sql` using `lakehouse_reader`.
+   - Comprehensive Go unit and integration tests.
+2. **Milestone 14: Interactive Frontend Map:**
+   - Interactive web map displaying choropleth maps (population density, GCP), county inspector drawer, and demographic charts.

@@ -6,7 +6,7 @@ This guide covers operating the containerized PostgreSQL serving layer for the K
 
 ## 1. Prerequisites & Environment Setup
 
-The serving layer runs on **PostgreSQL 17** inside a container managed via Podman or Docker. Port **5433** is bound strictly to `127.0.0.1` to avoid conflicting with any local PostgreSQL instance on port 5432.
+The serving layer runs on **PostgreSQL 17 + PostGIS 3.5** (`docker.io/postgis/postgis:17-3.5-alpine`) inside a container managed via Podman or Docker. Port **5433** is bound strictly to `127.0.0.1` to avoid conflicting with any local PostgreSQL instance on port 5432.
 
 Copy `.env.example` to `.env` and verify credentials:
 
@@ -63,6 +63,7 @@ Database migrations are defined as plain, numbered SQL files in `db/migrations/`
 - `001_create_schema_and_roles.sql`: Creates schema `serving` and roles `lakehouse_loader` and `lakehouse_reader`.
 - `002_create_serving_tables.sql`: Creates dimensional tables (`dim_county`), fact tables (`fact_county_population`, `fact_county_gcp`, `fact_national_indicator`), constraints, and indexes.
 - `003_create_serving_views.sql`: Creates the analytical view `serving.v_county_profile`.
+- `004_enable_postgis_and_spatial_serving.sql`: Enables `postgis` extension, creates PostGIS `geom GEOMETRY(MultiPolygon, 4326)` stored generated column, GiST spatial index (`idx_dim_county_geom`), spatial validity check constraint (`chk_dim_county_geom_valid`), and spatial views (`v_county_spatial`, `v_county_geojson_feature`, `v_county_geojson_collection`, `v_county_neighbors`).
 
 Run pending migrations:
 
@@ -86,12 +87,13 @@ uv run lakehouse serve-load
 
 1. Opens an atomic transaction using the `lakehouse_loader` role.
 2. Streams Gold Parquet rows into temporary staging tables (`_staging_*`) using `psycopg 3` binary COPY.
-3. Asserts exact row counts between source Parquet and staging tables.
-4. Atomically truncates and swaps staging data into `serving.*` in topological order.
-5. Verifies post-load invariants (e.g., 47 canonical counties).
-6. Commits transaction.
+3. Automatically computes stored PostGIS `geom` geometry (`ST_Multi(ST_GeomFromWKB(geometry, 4326))`) and updates GiST indexes.
+4. Asserts exact row counts between source Parquet and staging tables.
+5. Atomically truncates and swaps staging data into `serving.*` in topological order.
+6. Verifies post-load invariants (e.g., 47 canonical counties).
+7. Commits transaction.
 
-Concurrent readers accessing `serving.v_county_profile` experience **zero downtime and zero partial reads** thanks to PostgreSQL MVCC.
+Concurrent readers accessing `serving.v_county_profile` and spatial views experience **zero downtime and zero partial reads** thanks to PostgreSQL MVCC.
 
 ---
 
@@ -103,7 +105,7 @@ Concurrent readers accessing `serving.v_county_profile` experience **zero downti
 psql "postgresql://lakehouse_reader:reader_secure_password@127.0.0.1:5433/kenya_lakehouse"
 ```
 
-### Example Serving Queries
+### Example Analytical Queries
 
 ```sql
 -- 1. Top 5 counties by 2024 Gross County Product
@@ -115,4 +117,46 @@ LIMIT 5;
 -- 2. National population reconciliation
 SELECT sum(total_population) FROM serving.fact_county_population;
 -- Result: 47564296
+```
+
+---
+
+## 6. PostGIS Spatial Serving Queries
+
+The spatial layer exposes high-performance spatial views optimized for backend APIs (e.g. Go REST/GeoJSON endpoints) and web mapping applications (e.g. Leaflet / MapLibre).
+
+### 1. County Spatial Demographics & Area
+Queries `serving.v_county_spatial` for calculated geodesic area (km² on WGS84 spheroid) and population density:
+
+```sql
+SELECT
+    county_iso,
+    county_name,
+    area_sq_km,
+    population_density_per_sq_km,
+    centroid_longitude,
+    centroid_latitude
+FROM serving.v_county_spatial
+ORDER BY population_density_per_sq_km DESC
+LIMIT 5;
+```
+
+### 2. Full-Country GeoJSON FeatureCollection
+Retrieves the complete RFC 7946 GeoJSON dataset in a single indexed query:
+
+```sql
+SELECT feature_collection
+FROM serving.v_county_geojson_collection;
+```
+
+### 3. Topological Adjacency & Shared Boundary Length
+Queries `serving.v_county_neighbors` to determine topological borders (`ST_Touches`) and exact boundary lengths (km):
+
+```sql
+SELECT
+    neighbor_name,
+    shared_boundary_km
+FROM serving.v_county_neighbors
+WHERE county_name = 'Nairobi'
+ORDER BY shared_boundary_km DESC;
 ```
