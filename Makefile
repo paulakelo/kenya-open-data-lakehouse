@@ -1,4 +1,4 @@
-.PHONY: setup lint typecheck test check dbt-build dbt-test dbt-docs dbt-ci db-up db-down db-migrate serve-load test-integration airflow-install airflow-test airflow-up airflow-down
+.PHONY: setup lint typecheck test check dbt-build dbt-test dbt-docs dbt-ci db-up db-down db-migrate serve-load test-integration airflow-install airflow-test airflow-up airflow-down api-build api-test api-run
 
 setup:
 	uv sync
@@ -77,4 +77,13 @@ airflow-down:
 		pkill -f "airflow" 2>/dev/null || true; \
 	fi
 
-check: lint typecheck test dbt-ci airflow-test
+api-build:
+	cd services/api && go build -o bin/server cmd/server/main.go
+
+api-test:
+	cd services/api && go test -v -race ./...
+
+api-run:
+	cd services/api && go run cmd/server/main.go
+
+check: lint typecheck test dbt-ci airflow-test api-test

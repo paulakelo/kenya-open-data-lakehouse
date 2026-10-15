@@ -51,3 +51,6 @@ pipelines/airflow/standalone_admin_password.txt
 pipelines/airflow/logs/
 pipelines/airflow/*.pid
 pipelines/airflow/*.log
+
+# Go artifacts
+services/api/bin/
