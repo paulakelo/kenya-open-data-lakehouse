@@ -21,7 +21,8 @@ This document is the repository's single source of truth for completed milestone
 | **M10: S3 and Terraform** | Done | Remote object storage on S3, local MinIO equivalent, least-privilege Terraform | `tofu validate/plan`, `test_minio_storage.py`, `LakeStore` abstraction |
 | **M11: Airflow Orchestration** | Done | Isolated Airflow venv, idempotent automated/manual DAGs, contract integration | `make check`, `make airflow-test` (7 passed), `test_airflow_idempotency.py` |
 | **M12: PostGIS & Spatial Serving** | Done | PostGIS 3.5, stored MultiPolygon geom, GiST index, spatial views, GeoJSON FeatureCollection | `make check`, `make test-integration` (9 passed), spatial views |
-| **M13: Go Serving API** | Pending | Lightweight Go REST & GeoJSON backend exposing lakehouse serving layer | Upcoming |
+| **M13: Go Serving API** | Done | High-performance Go microservice, pgxpool, Go 1.22 stdlib routing, GeoJSON streaming | `make check`, `make api-test` (11 passed with -race), live curl probes |
+| **M14: Interactive Frontend Map** | Pending | Rich spatial web map, county choropleth, demographics charts | Upcoming |
 
 ---
 
@@ -402,17 +403,61 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 13: Go Serving API
+
+- **Done:**
+  - **Modular Architecture (`services/api/`)**:
+    - Built a standalone, lightweight, idiomatic Go HTTP microservice under `services/api/` with its own `go.mod` (`github.com/paulakelo/kenya-open-data-lakehouse/services/api`).
+    - Standard library routing: Utilizes enhanced Go 1.22+ `net/http.ServeMux` pattern matching and path wildcard extraction (`r.PathValue("iso")`) with zero heavy third-party routing framework overhead.
+  - **Connection Pooling & Least Privilege**:
+    - High-concurrency connection pooling via `github.com/jackc/pgx/v5/pgxpool` with health checks, idle timeouts, and lifetime caps.
+    - Connects using `lakehouse_reader` (`READER_DATABASE_URL`), ensuring strict read-only execution at the database role level.
+  - **REST/JSON & PostGIS GeoJSON Endpoints**:
+    - Health probe (`GET /healthz`): Verifies server and database connection pool health with latency logging.
+    - Counties listing (`GET /api/v1/counties`): Retrieves all 47 counties with demographic, economic, and spatial summaries. Supports sorting (`?sort=density|area|population|gcp|name` & `?order=asc|desc`) with strict column whitelisting against SQL injection.
+    - County detail (`GET /api/v1/counties/{iso}`): Retrieves full profile, sex disaggregation, 2020–2024 GCP time-series history, bounding box, and topological neighbors.
+    - Full-country GeoJSON FeatureCollection (`GET /api/v1/spatial/counties.geojson`): Streams pre-serialized RFC 7946 GeoJSON directly from `serving.v_county_geojson_collection` with `Content-Type: application/geo+json`.
+    - Single county GeoJSON Feature (`GET /api/v1/spatial/counties/{iso}`): Streams individual GeoJSON feature (supporting optional `.geojson` suffix).
+    - Topological county neighbors (`GET /api/v1/spatial/neighbors/{iso}`): Lists bordering counties with exact shared boundary lengths in km (`serving.v_county_neighbors`).
+    - National indicators (`GET /api/v1/national/indicators`): Lists World Bank macro demographic time series with optional `?indicator_id=` filtering.
+  - **Observability & Middleware**:
+    - Structured request logging middleware tracking HTTP method, path, status code, and latency.
+    - CORS middleware with configurable `CORS_ALLOWED_ORIGINS` (default `*`) supporting browser mapping clients.
+    - Panic recovery middleware ensuring 500 JSON errors on unexpected panics without crashing the server.
+    - Graceful shutdown handling `os.Interrupt` and `syscall.SIGTERM` with a 10s context timeout.
+  - **Testing & Tooling**:
+    - Unit and integration tests (`services/api/internal/config/config_test.go` and `services/api/internal/handler/handler_test.go`): 11 tests covering all endpoints, sorting, 404 error cases, GeoJSON formats, and CORS headers.
+    - Hermetic test safety: Automatically skips database integration tests (`t.Skipf`) if PostgreSQL is offline while running unit tests unconditionally.
+    - Tested with race detector (`go test -v -race ./...`): Zero data races detected.
+    - Added `make api-build`, `make api-test`, and `make api-run` targets to `Makefile`; integrated `api-test` into `make check`.
+    - Documented API operations, schema, and sample curl commands in `services/api/README.md`.
+- **Evidence:**
+  - `make check`: 100% green across all tiers:
+    - Ruff linting and formatting clean.
+    - Strict mypy clean.
+    - Python unit tests: 114 passed.
+    - dbt CI: 60/60 passed.
+    - Airflow tests: 7/7 passed.
+    - Go API test suite: 11 passed with `-race`.
+  - Compiled binary size: 15 MB static binary (`services/api/bin/server`) with zero external runtime dependencies.
+  - Live API probes:
+    - `/healthz`: 200 in 352 µs (`status: healthy`).
+    - `/api/v1/counties?sort=density&order=desc`: 200 in 442 ms (Nairobi #1, Mombasa #2, Vihiga #3).
+    - `/api/v1/counties/KE-30`: 200 in 38 ms (Nairobi profile + 5-year GCP history + neighbors).
+    - `/api/v1/spatial/counties.geojson`: 200 in 937 ms (47 features, RFC 7946 FeatureCollection).
+    - `/api/v1/counties/KE-99`: 404 in 1.0 ms (`county with ISO 'KE-99' not found`).
+    - Graceful shutdown logged cleanly on SIGTERM.
+- **Decisions:**
+  - Standard Library Routing (`net/http`): Go 1.22+ pattern matching removes the need for third-party routers (Chi/Gin/Echo), keeping the dependency footprint minimal and maintenance-free.
+  - Direct GeoJSON Streaming: The API streams pre-aggregated GeoJSON from PostGIS views without unmarshaling/remarshaling into Go structs, drastically reducing garbage collector pressure and response latency.
+  - Read-Only Database Security: Database pool enforces `lakehouse_reader` credentials, preventing accidental or malicious writes from the API tier.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 13: Go Serving API:**
-   - Lightweight, idiomatic Go HTTP server (standard library `net/http` or minimal router).
-   - Endpoints:
-     - Health / readiness (`/healthz`).
-     - Counties list and summary profile (`/api/v1/counties`).
-     - Single county detail (`/api/v1/counties/{iso}`).
-     - GeoJSON endpoints (`/api/v1/spatial/counties.geojson`, `/api/v1/spatial/counties/{iso}.geojson`).
-     - Neighbor topology endpoint (`/api/v1/spatial/neighbors/{iso}`).
-   - Connection pooling with `pgx` or `database/sql` using `lakehouse_reader`.
-   - Comprehensive Go unit and integration tests.
-2. **Milestone 14: Interactive Frontend Map:**
-   - Interactive web map displaying choropleth maps (population density, GCP), county inspector drawer, and demographic charts.
+1. **Milestone 14: Interactive Frontend Map:**
+   - Single-page application or interactive dashboard visualizing Kenya county profiles.
+   - Interactive choropleth layers: 2019 Population Density, 2024 Gross County Product, Population Growth.
+   - County inspector drawer displaying demographics, 2020–2024 GCP chart, and bordering neighbors.
+   - Seamless consumption of Go Serving API (`/api/v1/spatial/counties.geojson` and `/api/v1/counties/{iso}`).
