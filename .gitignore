@@ -41,3 +41,13 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# Airflow artifacts
+pipelines/airflow/.venv/
+pipelines/airflow/airflow.db
+pipelines/airflow/airflow.cfg
+pipelines/airflow/webserver_config.py
+pipelines/airflow/standalone_admin_password.txt
+pipelines/airflow/logs/
+pipelines/airflow/*.pid
+pipelines/airflow/*.log

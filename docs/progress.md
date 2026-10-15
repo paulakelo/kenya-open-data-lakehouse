@@ -18,7 +18,9 @@ This document is the repository's single source of truth for completed milestone
 | **M7.5: GitHub Actions CI** | Done | Multi-version matrix CI, setup-uv caching, Dependabot, zero-network tests, ADR | GitHub Actions workflow runs, `make check` |
 | **M8: dbt Silver & Gold in DuckDB** | Done | dbt models (Silver/Gold), 60 data tests, CI synthetic lake, Parquet exports | `make check` (PASS=60), `make dbt-build`, DuckDB queries |
 | **M9: PostgreSQL Serving Layer** | Done | Podman/Docker Compose, SQL migrations, atomic swap loader, role security | `make check`, `lakehouse db-migrate`, `lakehouse serve-load`, integration tests |
-| **M10: S3 and Terraform** | Pending | Remote object storage on S3, local equivalent, least-privilege Terraform | Upcoming |
+| **M10: S3 and Terraform** | Done | Remote object storage on S3, local MinIO equivalent, least-privilege Terraform | `tofu validate/plan`, `test_minio_storage.py`, `LakeStore` abstraction |
+| **M11: Airflow Orchestration** | Done | Isolated Airflow venv, idempotent automated/manual DAGs, contract integration | `make check`, `make airflow-test` (7 passed), `test_airflow_idempotency.py` |
+| **M12: PostGIS & Spatial Serving** | Pending | PostGIS spatial queries, GeoJSON serving views, spatial indexing | Upcoming |
 
 ---
 
@@ -294,10 +296,71 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 11: Airflow Orchestration (Local-First & Idempotent)
+
+- **Done:**
+  - **Isolated Dependency Architecture**:
+    - Addressed Python package dependency conflicts (Airflow 2.11 pins ~150 packages vs. lakehouse core requiring modern `pyarrow>=26`, `duckdb>=1.5`, `psycopg>=3.2`).
+    - Established an isolated application environment in `pipelines/airflow/` with `pyproject.toml` (`[tool.uv] package = false`), pinning `apache-airflow==2.11.2` against Python 3.11 with official constraints (`constraints-3.11.txt`).
+    - Core lakehouse logic is orchestrated via the CLI (`uv run lakehouse ...`), keeping Airflow as a lightweight, clean orchestrator without dependency pollution.
+  - **Automated Weekly Pipeline DAG (`kenya_open_data_automated_weekly`)**:
+    - Schedule: Weekly on Monday at 03:00 UTC (`0 3 * * 1`), with `catchup=False`.
+    - Retries & Backoff: 2 retries with exponential backoff (`retry_exponential_backoff=True`) and explicit per-task execution timeouts (10–15m).
+    - Sequential and parallel DAG structure:
+      - Parallel ingestion: `ingest_worldbank` and `ingest_geoboundaries`.
+      - Parallel bronze generation: `bronze_worldbank` and `bronze_geoboundaries`.
+      - Conformed crosswalk build: `update_county_crosswalk` (`lakehouse crosswalk --write`).
+      - Analytical modeling & testing: `dbt_build_and_test` (`make dbt-build`).
+      - PostgreSQL serving swap: `load_postgres_serving` (`lakehouse serve-load`).
+  - **Manual KNBS Compliance DAG (`kenya_open_data_knbs_manual`)**:
+    - Complies with KNBS terms (unconfirmed open license, automated bots prohibited).
+    - Configured with `schedule=None` (strictly manual / event-triggered) and `catchup=False`.
+    - Parameterized via Airflow DAG params (`dataset_name` and `file_path`), allowing safe, auditable human-initiated ingestion and bronze extraction.
+  - **Security & Reliability Standards**:
+    - Zero hardcoded secrets, database passwords, or absolute paths in DAG definitions.
+    - Database and storage configurations dynamically consumed via environment variables (`POSTGRES_*`, `LAKE_ROOT`, `MINIO_*`).
+  - **End-to-End Idempotency Verification**:
+    - Created `tests/unit/test_airflow_idempotency.py` testing end-to-end idempotency against synthetic lake data.
+    - Proves initial run creates raw and bronze layers, while subsequent pipeline executions detect identical fingerprints and return `unchanged`/`exists` with zero duplicate writes or state drift.
+  - **Unit Testing Suite (`pipelines/airflow/tests/test_dags.py`)**:
+    - 7 comprehensive unit tests verifying:
+      - Zero DagBag import errors (`len(dagbag.import_errors) == 0`).
+      - Strict `catchup=False` on all DAGs.
+      - Default retry count (`retries >= 2`) and exponential backoff on automated tasks.
+      - Explicit task execution timeouts on every task.
+      - Strict absence of credentials/passwords in task command lines.
+      - Exact upstream/downstream dependency graph structure.
+      - Parameter validation on the manual KNBS DAG.
+  - **Developer Operations & Makefile Integration**:
+    - Added `make airflow-install`, `make airflow-test`, `make airflow-up`, and `make airflow-down`.
+    - Integrated `make airflow-test` directly into the project's quality gate (`make check`).
+    - Configured `pipelines/airflow/airflow.cfg` with `load_examples = False` for clean workspace visibility.
+    - Added operational runbook in `pipelines/airflow/README.md`.
+- **Evidence:**
+  - `make check`: 100% green:
+    - Ruff linting and formatting clean.
+    - Mypy strict mode clean across all source and test modules.
+    - 113 core unit tests passing (including `test_airflow_idempotency.py`).
+    - dbt-ci: 60/60 models and data tests passing.
+    - Airflow test: 7/7 DAG tests passing (`test_dags.py`).
+  - CLI rerun idempotency: `uv run lakehouse ingest worldbank_population` outputs `no change since retrieved_at=...; nothing written`.
+  - Airflow Standalone runtime: `/health` endpoint reports `healthy` across `metadatabase`, `scheduler`, and `triggerer`.
+- **Decisions:**
+  - Isolated virtualenv (`pipelines/airflow/pyproject.toml`): Eliminates dependency gridlock between Airflow's pinned ecosystem and modern analytical packages.
+  - CLI-first BashOperator tasks: Reuses the single-source-of-truth lakehouse CLI, guaranteeing identical contract validation, error reporting, and lineage tracking regardless of whether invoked interactively or by Airflow.
+  - No automated KNBS schedule: Fully respects KNBS non-automated access policies through human-initiated DAG parameterization.
+  - Standalone local executor: Provides zero-overhead local development and testing without spinning up multiple heavy Celery/Redis containers.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Milestone 11: Airflow Orchestration:**
-   - Version check: Determine compatible, modern Apache Airflow release for Python 3.11+.
-   - Set up local Airflow container / runner (via `compose.yaml` or standalone local executor).
-   - Author DAGs orchestrating ingestion -> bronze -> crosswalk -> dbt silver/gold -> serving load.
-   - STOP at the gate after version check.
+1. **Milestone 12: PostGIS & Spatial Serving:**
+   - Enable PostGIS extension on PostgreSQL container.
+   - Spatial migrations: convert WKB geometries to PostGIS `GEOMETRY(MultiPolygon, 4326)` with spatial GiST indexing.
+   - Analytical spatial queries and spatial views (e.g. `ST_AsGeoJSON`, bounding boxes, centroids).
+   - Spatial serving contract and integration tests.
+2. **Milestone 13: Go Serving API:**
+   - Lightweight, performant Go backend exposing REST/JSON and GeoJSON endpoints.
+3. **Milestone 14: Interactive Frontend Map:**
+   - Responsive web map visualizing Kenya county profiles, demographics, and economic data.
