@@ -54,15 +54,14 @@ pipelines/airflow/*.log
 
 # Go artifacts
 services/api/bin/
+# Offline milestone deep-dives
 docs/milestones/00_overview_and_system_architecture.md
 docs/milestones/01_project_foundation.md
 docs/milestones/02_world_bank_raw.md
 docs/milestones/03_world_bank_bronze_contracts.md
 docs/milestones/04_geoboundaries_spatial_bronze.md
 docs/milestones/05_manual_ingestion_knbs.md
-.gitignore
 docs/milestones/06_census_population_crosswalk.md
-.gitignore
 docs/milestones/07_gcp_economic_panel.md
 docs/milestones/08_ci_cd_quality_gates.md
 docs/milestones/09_dbt_duckdb_lakehouse_modeling.md
@@ -71,6 +70,5 @@ docs/milestones/11_s3_minio_terraform_storage.md
 docs/milestones/12_airflow_orchestration.md
 docs/milestones/13_postgis_spatial_serving.md
 docs/milestones/14_go_serving_api.md
-.gitignore
 docs/milestones/15_interactive_frontend_map.md
 docs/milestones/README.md
