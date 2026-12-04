@@ -169,3 +169,52 @@ models:
         description: "2024 nominal GCP per capita in KSh"
         tests:
           - not_null
+
+  - name: mart_county_benchmarks
+    description: "County statistical benchmarking mart with national GVA shares, growth rates, national medians, and ranks"
+    columns:
+      - name: county_iso
+        description: "Primary key: ISO 3166-2:KE county code"
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: county_iso
+      - name: county_name
+        description: "Canonical county name"
+        tests:
+          - unique
+          - not_null
+      - name: national_gcp_2024_share_pct
+        description: "County percentage share of 2024 national nominal GCP"
+        tests:
+          - not_null
+      - name: national_pop_2024_share_pct
+        description: "County percentage share of 2024 national projected population"
+        tests:
+          - not_null
+      - name: national_median_gcp_per_capita_2024_ksh
+        description: "National 47-county median 2024 nominal GCP per capita"
+        tests:
+          - not_null
+      - name: rank_gcp_2024
+        description: "National rank (1=highest) by 2024 nominal GCP"
+        tests:
+          - unique
+          - not_null
+      - name: rank_gcp_per_capita_2024
+        description: "National rank (1=highest) by 2024 nominal GCP per capita"
+        tests:
+          - unique
+          - not_null
+      - name: rank_real_gcp_cagr
+        description: "National rank (1=highest) by 2020-2024 real GCP CAGR"
+        tests:
+          - not_null
+      - name: rank_population_2024
+        description: "National rank (1=highest) by 2024 projected population"
+        tests:
+          - unique
+          - not_null
