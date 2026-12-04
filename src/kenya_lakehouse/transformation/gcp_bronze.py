@@ -15,10 +15,15 @@ TABLE_TITLE_REGEX = re.compile(
     r"Table\s+8\s*:\s*Gross\s+County\s+Product\s+at\s+Current\s+Prices",
     re.IGNORECASE,
 )
+CONSTANT_TABLE_TITLE_REGEX = re.compile(
+    r"Table\s+10\s*:\s*Gross\s+County\s+Product\s+at\s+Constant\s+2016\s+Prices",
+    re.IGNORECASE,
+)
 HEADER_MARKER_REGEX = re.compile(r"County\s+2020", re.IGNORECASE)
 ROW_PATTERN = re.compile(r"^(.+?)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)$")
 SKIP_SUBSTRINGS = [
     "current prices",
+    "constant (2016=100) prices",
     "county 2020",
     "tracking the progress",
     "gross county product",
@@ -41,40 +46,43 @@ def _parse_int(raw: str, col_name: str, county_name: str, page_num: int, line_id
     return int(cleaned)
 
 
-def parse_gcp_pdf(
+def _parse_5yr_gcp_table(
     pdf_bytes: bytes,
     filename: str,
+    *,
+    title_regex: re.Pattern[str],
+    table_label: str,
 ) -> tuple[list[dict[str, Any]], dict[str, int] | None]:
-    """Parse Table 8 from Gross County Product 2025 PDF into county rows and national total row."""
+    """Parse a 2-page 5-year (2020-2024) GCP table into county rows and national total row."""
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         start_pno: int | None = None
         for idx, page in enumerate(pdf.pages, 1):
             txt = page.extract_text() or ""
-            if TABLE_TITLE_REGEX.search(txt) and HEADER_MARKER_REGEX.search(txt):
+            if title_regex.search(txt) and HEADER_MARKER_REGEX.search(txt):
                 start_pno = idx
                 break
 
         if start_pno is None:
-            raise GcpParseError(f"{filename}: could not locate Table 8 in document")
+            raise GcpParseError(f"{filename}: could not locate {table_label} in document")
 
-        # Table 8 spans two consecutive pages
-        t8_pages = [start_pno]
+        # Table spans two consecutive pages
+        table_pages = [start_pno]
         if start_pno < len(pdf.pages):
-            t8_pages.append(start_pno + 1)
+            table_pages.append(start_pno + 1)
 
         county_rows: list[dict[str, Any]] = []
         printed_totals: dict[str, int] | None = None
 
-        for pno in t8_pages:
+        for pno in table_pages:
             page = pdf.pages[pno - 1]
             txt = page.extract_text() or ""
             lines = txt.split("\n")
-            table_started = pno != t8_pages[0]
+            table_started = pno != table_pages[0]
 
             for line_idx, line in enumerate(lines):
                 line = line.strip()
                 if not table_started:
-                    if TABLE_TITLE_REGEX.search(line):
+                    if title_regex.search(line):
                         table_started = True
                     continue
 
@@ -93,7 +101,6 @@ def parse_gcp_pdf(
                     raw_name = raw_name.strip()
                     val_strs = [y20, y21, y22, y23, y24]
 
-                    # Parse values
                     parsed_vals: dict[str, int] = {}
                     for yr, v_str in zip(YEARS, val_strs, strict=True):
                         parsed_vals[f"gcp_{yr}"] = _parse_int(
@@ -120,13 +127,42 @@ def parse_gcp_pdf(
     return county_rows, printed_totals
 
 
-def build_table(
+def parse_gcp_pdf(
+    pdf_bytes: bytes,
+    filename: str,
+) -> tuple[list[dict[str, Any]], dict[str, int] | None]:
+    """Parse Table 8 (current prices) from Gross County Product 2025 PDF."""
+    return _parse_5yr_gcp_table(
+        pdf_bytes,
+        filename,
+        title_regex=TABLE_TITLE_REGEX,
+        table_label="Table 8",
+    )
+
+
+def parse_constant_gcp_pdf(
+    pdf_bytes: bytes,
+    filename: str,
+) -> tuple[list[dict[str, Any]], dict[str, int] | None]:
+    """Parse Table 10 (constant 2016 prices) from Gross County Product 2025 PDF."""
+    return _parse_5yr_gcp_table(
+        pdf_bytes,
+        filename,
+        title_regex=CONSTANT_TABLE_TITLE_REGEX,
+        table_label="Table 10",
+    )
+
+
+def _build_5yr_gcp_bronze(
     raw_dir: Path,
     manifest: Manifest,
     contract: Contract,
     *,
     pipeline_version: str,
     git_sha: str | None,
+    parser: Any,
+    table_label: str,
+    price_basis: str,
 ) -> tuple[pa.Table, date | None, list[str], int | None, dict[str, Any]]:
     if not manifest.files:
         raise GcpParseError(f"manifest for {manifest.dataset} contains no files")
@@ -137,11 +173,11 @@ def build_table(
         raise FileNotFoundError(f"Source PDF missing at {pdf_path}")
 
     pdf_bytes = pdf_path.read_bytes()
-    county_rows, printed_totals = parse_gcp_pdf(pdf_bytes, file_rec.filename)
+    county_rows, printed_totals = parser(pdf_bytes, file_rec.filename)
 
     extra_failures: list[str] = []
     if printed_totals is None:
-        extra_failures.append("missing printed national total row in GCP Table 8")
+        extra_failures.append(f"missing printed national total row in GCP {table_label}")
     else:
         for yr in YEARS:
             col = f"gcp_{yr}"
@@ -150,7 +186,7 @@ def build_table(
             diff = county_sum - printed_total
             if abs(diff) > ROUNDING_TOLERANCE:
                 extra_failures.append(
-                    f"GCP {yr} reconciliation mismatch: county sum {county_sum} != "
+                    f"GCP {table_label} {yr} reconciliation mismatch: county sum {county_sum} != "
                     f"printed total {printed_total} "
                     f"(diff {diff} exceeds tolerance {ROUNDING_TOLERANCE})"
                 )
@@ -181,8 +217,50 @@ def build_table(
     extra_meta: dict[str, Any] = {
         "edition": "2025",
         "units": "KSh Million",
-        "price_basis": "current",
+        "price_basis": price_basis,
         "national_totals": printed_totals or {},
     }
 
     return sorted_table, None, extra_failures, national_total_latest, extra_meta
+
+
+def build_table(
+    raw_dir: Path,
+    manifest: Manifest,
+    contract: Contract,
+    *,
+    pipeline_version: str,
+    git_sha: str | None,
+) -> tuple[pa.Table, date | None, list[str], int | None, dict[str, Any]]:
+    """Build Bronze table for GCP Table 8 (current prices)."""
+    return _build_5yr_gcp_bronze(
+        raw_dir,
+        manifest,
+        contract,
+        pipeline_version=pipeline_version,
+        git_sha=git_sha,
+        parser=parse_gcp_pdf,
+        table_label="Table 8",
+        price_basis="current",
+    )
+
+
+def build_constant_table(
+    raw_dir: Path,
+    manifest: Manifest,
+    contract: Contract,
+    *,
+    pipeline_version: str,
+    git_sha: str | None,
+) -> tuple[pa.Table, date | None, list[str], int | None, dict[str, Any]]:
+    """Build Bronze table for GCP Table 10 (constant 2016 prices)."""
+    return _build_5yr_gcp_bronze(
+        raw_dir,
+        manifest,
+        contract,
+        pipeline_version=pipeline_version,
+        git_sha=git_sha,
+        parser=parse_constant_gcp_pdf,
+        table_label="Table 10",
+        price_basis="constant_2016",
+    )

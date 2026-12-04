@@ -26,6 +26,7 @@ from kenya_lakehouse.storage import LakeStore, LocalStore
 from kenya_lakehouse.transformation import (
     census_bronze,
     gcp_bronze,
+    gcp_population_bronze,
     geoboundaries_bronze,
     worldbank_bronze,
 )
@@ -76,6 +77,8 @@ def _builder_for(cfg: AnyDatasetConfig) -> Builder:
         builders: dict[str, Builder] = {
             "knbs_census2019_vol1": census_bronze.build_table,
             "knbs_gcp2025": gcp_bronze.build_table,
+            "knbs_gcp2025_constant": gcp_bronze.build_constant_table,
+            "knbs_gcp2025_population": gcp_population_bronze.build_table,
         }
         if cfg.name in builders:
             return builders[cfg.name]
@@ -103,7 +106,8 @@ def build_bronze(
     if store is None:
         store = LocalStore(lake_root)
 
-    raw_prefix = f"raw/{cfg.source}/{cfg.name}"
+    raw_name = cfg.raw_dataset if isinstance(cfg, ManualFileConfig) and cfg.raw_dataset else cfg.name
+    raw_prefix = f"raw/{cfg.source}/{raw_name}"
     latest = latest_run(raw_prefix, store=store)
     if latest is None:
         raise FileNotFoundError(f"No raw runs for {cfg.name}; run `lakehouse ingest` first")

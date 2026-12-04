@@ -33,6 +33,7 @@ class ManualFileConfig(BaseDatasetConfig):
     source_url: str
     filename: str
     expected_sha256: str | None = None
+    raw_dataset: str | None = None  # optional shared raw dataset name for multi-table PDFs
 
 
 AnyDatasetConfig = WorldBankConfig | GeoBoundariesConfig | ManualFileConfig

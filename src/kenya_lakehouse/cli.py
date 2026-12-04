@@ -5,7 +5,7 @@ from pathlib import Path
 
 from kenya_lakehouse.common.logging import configure_logging
 from kenya_lakehouse.common.settings import get_settings
-from kenya_lakehouse.ingestion.config import load_dataset_config
+from kenya_lakehouse.ingestion.config import ManualFileConfig, load_dataset_config
 from kenya_lakehouse.ingestion.manual import ManualFileError
 from kenya_lakehouse.ingestion.runner import run_ingestion
 from kenya_lakehouse.transformation.bronze_runner import build_bronze
@@ -144,6 +144,11 @@ def main(argv: list[str] | None = None) -> int:
 
         store = get_store(settings.lake_uri)
         if args.command == "ingest":
+            if isinstance(cfg, ManualFileConfig) and cfg.raw_dataset is not None:
+                raise ManualFileError(
+                    f"{cfg.name!r} shares raw files from {cfg.raw_dataset!r}; "
+                    f"run `lakehouse ingest {cfg.raw_dataset} --file <path>` instead."
+                )
             result = run_ingestion(cfg, settings.lake_root, local_file=args.file, store=store)
             print(f"{result.status}: {result.run_dir}")
         else:
