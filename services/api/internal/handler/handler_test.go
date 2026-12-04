@@ -107,6 +107,19 @@ func TestListCounties(t *testing.T) {
 	if largestCounties[0].CountyName != "Marsabit" {
 		t.Errorf("expected largest county to be 'Marsabit', got '%s'", largestCounties[0].CountyName)
 	}
+
+	// 4. Sorting by gcp_per_capita DESC (Nairobi must be #1)
+	reqPerCap := httptest.NewRequest(http.MethodGet, "/api/v1/counties?sort=gcp_per_capita&order=desc", nil)
+	recPerCap := httptest.NewRecorder()
+	app.ServeHTTP(recPerCap, reqPerCap)
+
+	var perCapCounties []model.CountySummary
+	if err := json.Unmarshal(recPerCap.Body.Bytes(), &perCapCounties); err != nil {
+		t.Fatalf("failed to decode gcp_per_capita counties json: %v", err)
+	}
+	if perCapCounties[0].CountyName != "Nairobi" {
+		t.Errorf("expected top GCP per capita county to be 'Nairobi', got '%s'", perCapCounties[0].CountyName)
+	}
 }
 
 func TestGetCounty_Valid(t *testing.T) {
@@ -132,8 +145,17 @@ func TestGetCounty_Valid(t *testing.T) {
 	if detail.Population2019 == nil || *detail.Population2019 != 4397073 {
 		t.Errorf("expected population 4397073, got %v", detail.Population2019)
 	}
+	if detail.Population2024 == nil || *detail.Population2024 != 4828205 {
+		t.Errorf("expected 2024 projected population 4828205, got %v", detail.Population2024)
+	}
+	if detail.GCPPerCapita2024KSh == nil || *detail.GCPPerCapita2024KSh != 850332 {
+		t.Errorf("expected 2024 GCP per capita 850332, got %v", detail.GCPPerCapita2024KSh)
+	}
 	if len(detail.GCPHistory) != 5 {
 		t.Errorf("expected 5 GCP history records, got %d", len(detail.GCPHistory))
+	}
+	if detail.GCPHistory[0].RealAmount2016KShMil == nil || *detail.GCPHistory[0].RealAmount2016KShMil <= 0 {
+		t.Errorf("expected positive real 2016 GCP in history[0], got %v", detail.GCPHistory[0].RealAmount2016KShMil)
 	}
 	if len(detail.Neighbors) == 0 {
 		t.Errorf("expected neighbors for Nairobi, got 0")

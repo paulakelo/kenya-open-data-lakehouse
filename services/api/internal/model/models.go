@@ -2,20 +2,29 @@ package model
 
 // CountySummary represents county profile attributes for listing views.
 type CountySummary struct {
-	CountyISO                string   `json:"county_iso"`
-	CountyName               string   `json:"county_name"`
-	Population2019           *int64   `json:"population_2019,omitempty"`
-	GCP2024KShMillion        *int64   `json:"gcp_2024_ksh_million,omitempty"`
-	AreaSqKm                 *float64 `json:"area_sq_km,omitempty"`
-	PopulationDensityPerSqKm *float64 `json:"population_density_per_sq_km,omitempty"`
-	CentroidLongitude        *float64 `json:"centroid_longitude,omitempty"`
-	CentroidLatitude         *float64 `json:"centroid_latitude,omitempty"`
+	CountyISO                  string   `json:"county_iso"`
+	CountyName                 string   `json:"county_name"`
+	Population2019             *int64   `json:"population_2019,omitempty"`
+	Population2024             *int64   `json:"population_2024,omitempty"`
+	GCP2024KShMillion          *int64   `json:"gcp_2024_ksh_million,omitempty"`
+	RealGCP2024KShMillion      *int64   `json:"real_gcp_2024_2016_ksh_million,omitempty"`
+	RealGCPCAGR20202024Pct     *float64 `json:"real_gcp_cagr_2020_2024_pct,omitempty"`
+	GCPPerCapita2024KSh        *int64   `json:"gcp_per_capita_2024_ksh,omitempty"`
+	RealGCPPerCapita2024KSh    *int64   `json:"real_gcp_per_capita_2024_ksh,omitempty"`
+	AreaSqKm                   *float64 `json:"area_sq_km,omitempty"`
+	PopulationDensityPerSqKm   *float64 `json:"population_density_per_sq_km,omitempty"`
+	CentroidLongitude          *float64 `json:"centroid_longitude,omitempty"`
+	CentroidLatitude           *float64 `json:"centroid_latitude,omitempty"`
 }
 
 // GCPYearRecord represents gross county product for a specific year.
 type GCPYearRecord struct {
-	Year             int   `json:"year"`
-	AmountKShMillion int64 `json:"amount_ksh_million"`
+	Year                    int    `json:"year"`
+	AmountKShMillion        int64  `json:"amount_ksh_million"`
+	RealAmount2016KShMil    *int64 `json:"real_gcp_2016_ksh_million,omitempty"`
+	ProjectedPopulation     *int64 `json:"projected_population,omitempty"`
+	GCPPerCapitaKSh         *int64 `json:"gcp_per_capita_ksh,omitempty"`
+	RealGCPPerCapita2016KSh *int64 `json:"real_gcp_per_capita_2016_ksh,omitempty"`
 }
 
 // CountyNeighborSummary represents an adjacent county and shared boundary length.
@@ -33,11 +42,16 @@ type CountyDetail struct {
 	CensusCountyName         string                  `json:"census_county_name"`
 	GCPCountyName            string                  `json:"gcp_county_name"`
 	Population2019           *int64                  `json:"population_2019,omitempty"`
+	Population2024           *int64                  `json:"population_2024,omitempty"`
 	CensusYear               *int                    `json:"census_year,omitempty"`
 	MalePopulation           *int64                  `json:"male_population,omitempty"`
 	FemalePopulation         *int64                  `json:"female_population,omitempty"`
 	IntersexPopulation       *int64                  `json:"intersex_population,omitempty"`
 	GCP2024KShMillion        *int64                  `json:"gcp_2024_ksh_million,omitempty"`
+	RealGCP2024KShMillion    *int64                  `json:"real_gcp_2024_2016_ksh_million,omitempty"`
+	RealGCPCAGR20202024Pct   *float64                `json:"real_gcp_cagr_2020_2024_pct,omitempty"`
+	GCPPerCapita2024KSh      *int64                  `json:"gcp_per_capita_2024_ksh,omitempty"`
+	RealGCPPerCapita2024KSh  *int64                  `json:"real_gcp_per_capita_2024_ksh,omitempty"`
 	AreaSqKm                 *float64                `json:"area_sq_km,omitempty"`
 	PopulationDensityPerSqKm *float64                `json:"population_density_per_sq_km,omitempty"`
 	CentroidLongitude        *float64                `json:"centroid_longitude,omitempty"`

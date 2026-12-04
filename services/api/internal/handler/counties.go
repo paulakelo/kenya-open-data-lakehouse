@@ -13,11 +13,15 @@ import (
 )
 
 var allowedSortColumns = map[string]string{
-	"name":       "county_name",
-	"population": "population_2019",
-	"gcp":        "gcp_2024_ksh_million",
-	"area":       "area_sq_km",
-	"density":    "population_density_per_sq_km",
+	"name":           "county_name",
+	"population":     "population_2019",
+	"population2024": "population_2024",
+	"gcp":            "gcp_2024_ksh_million",
+	"real_gcp":       "real_gcp_2024_2016_ksh_million",
+	"real_growth":    "real_gcp_cagr_2020_2024_pct",
+	"gcp_per_capita": "gcp_per_capita_2024_ksh",
+	"area":           "area_sq_km",
+	"density":        "population_density_per_sq_km",
 }
 
 // ListCounties retrieves summaries for all 47 Kenyan counties with sorting support.
@@ -43,7 +47,12 @@ func (h *Handler) ListCounties(w http.ResponseWriter, r *http.Request) {
 			county_iso,
 			county_name,
 			population_2019,
+			population_2024,
 			gcp_2024_ksh_million,
+			real_gcp_2024_2016_ksh_million,
+			real_gcp_cagr_2020_2024_pct,
+			gcp_per_capita_2024_ksh,
+			real_gcp_per_capita_2024_ksh,
 			area_sq_km,
 			population_density_per_sq_km,
 			centroid_longitude,
@@ -66,7 +75,12 @@ func (h *Handler) ListCounties(w http.ResponseWriter, r *http.Request) {
 			&c.CountyISO,
 			&c.CountyName,
 			&c.Population2019,
+			&c.Population2024,
 			&c.GCP2024KShMillion,
+			&c.RealGCP2024KShMillion,
+			&c.RealGCPCAGR20202024Pct,
+			&c.GCPPerCapita2024KSh,
+			&c.RealGCPPerCapita2024KSh,
 			&c.AreaSqKm,
 			&c.PopulationDensityPerSqKm,
 			&c.CentroidLongitude,
@@ -102,11 +116,16 @@ func (h *Handler) GetCounty(w http.ResponseWriter, r *http.Request) {
 			d.census_county_name,
 			d.gcp_county_name,
 			s.population_2019,
+			s.population_2024,
 			s.population_census_year,
 			p.male_population,
 			p.female_population,
 			p.intersex_population,
 			s.gcp_2024_ksh_million,
+			s.real_gcp_2024_2016_ksh_million,
+			s.real_gcp_cagr_2020_2024_pct,
+			s.gcp_per_capita_2024_ksh,
+			s.real_gcp_per_capita_2024_ksh,
 			s.area_sq_km,
 			s.population_density_per_sq_km,
 			s.centroid_longitude,
@@ -131,11 +150,16 @@ func (h *Handler) GetCounty(w http.ResponseWriter, r *http.Request) {
 		&detail.CensusCountyName,
 		&detail.GCPCountyName,
 		&detail.Population2019,
+		&detail.Population2024,
 		&detail.CensusYear,
 		&detail.MalePopulation,
 		&detail.FemalePopulation,
 		&detail.IntersexPopulation,
 		&detail.GCP2024KShMillion,
+		&detail.RealGCP2024KShMillion,
+		&detail.RealGCPCAGR20202024Pct,
+		&detail.GCPPerCapita2024KSh,
+		&detail.RealGCPPerCapita2024KSh,
 		&detail.AreaSqKm,
 		&detail.PopulationDensityPerSqKm,
 		&detail.CentroidLongitude,
@@ -160,7 +184,13 @@ func (h *Handler) GetCounty(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Query GCP Time Series
 	gcpQuery := `
-		SELECT year, gcp_amount_ksh_million
+		SELECT
+			year,
+			gcp_amount_ksh_million,
+			real_gcp_2016_ksh_million,
+			projected_population,
+			gcp_per_capita_ksh,
+			real_gcp_per_capita_2016_ksh
 		FROM serving.fact_county_gcp
 		WHERE county_iso = $1
 		ORDER BY year ASC;
@@ -175,7 +205,14 @@ func (h *Handler) GetCounty(w http.ResponseWriter, r *http.Request) {
 	detail.GCPHistory = make([]model.GCPYearRecord, 0, 5)
 	for gcpRows.Next() {
 		var yr model.GCPYearRecord
-		if err := gcpRows.Scan(&yr.Year, &yr.AmountKShMillion); err != nil {
+		if err := gcpRows.Scan(
+			&yr.Year,
+			&yr.AmountKShMillion,
+			&yr.RealAmount2016KShMil,
+			&yr.ProjectedPopulation,
+			&yr.GCPPerCapitaKSh,
+			&yr.RealGCPPerCapita2016KSh,
+		); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to scan gcp record: "+err.Error())
 			return
 		}
