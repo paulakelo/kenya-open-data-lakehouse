@@ -33,6 +33,7 @@ func RegisterRoutes(pool *pgxpool.Pool, cfg *config.Config) http.Handler {
 
 	// 2. County profile & analytical endpoints
 	mux.HandleFunc("GET /api/v1/counties", h.ListCounties)
+	mux.HandleFunc("GET /api/v1/counties/compare", h.CompareCounties)
 	mux.HandleFunc("GET /api/v1/counties/{iso}", h.GetCounty)
 
 	// 3. PostGIS Spatial endpoints

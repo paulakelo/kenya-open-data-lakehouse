@@ -157,6 +157,18 @@ func TestGetCounty_Valid(t *testing.T) {
 	if detail.GCPHistory[0].RealAmount2016KShMil == nil || *detail.GCPHistory[0].RealAmount2016KShMil <= 0 {
 		t.Errorf("expected positive real 2016 GCP in history[0], got %v", detail.GCPHistory[0].RealAmount2016KShMil)
 	}
+	if detail.Benchmarks == nil {
+		t.Fatalf("expected non-nil benchmarks on Nairobi detail")
+	}
+	if detail.Benchmarks.RankGCP2024 != 1 {
+		t.Errorf("expected Nairobi GCP rank 1, got %d", detail.Benchmarks.RankGCP2024)
+	}
+	if detail.Benchmarks.NeighborCount != 3 {
+		t.Errorf("expected Nairobi neighbor_count 3, got %d", detail.Benchmarks.NeighborCount)
+	}
+	if detail.Benchmarks.DeltaVsNeighborsGCPPerCapitaKSh == nil || *detail.Benchmarks.DeltaVsNeighborsGCPPerCapitaKSh <= 0 {
+		t.Errorf("expected positive delta vs neighbors GCP per capita for Nairobi, got %v", detail.Benchmarks.DeltaVsNeighborsGCPPerCapitaKSh)
+	}
 	if len(detail.Neighbors) == 0 {
 		t.Errorf("expected neighbors for Nairobi, got 0")
 	}
@@ -338,5 +350,58 @@ func TestCORSMiddleware(t *testing.T) {
 	origin := rec.Header().Get("Access-Control-Allow-Origin")
 	if origin != "*" {
 		t.Errorf("expected Access-Control-Allow-Origin '*', got '%s'", origin)
+	}
+}
+
+func TestCompareCounties_Valid(t *testing.T) {
+	app := setupTestServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/counties/compare?isos=KE-30,KE-13,KE-31", nil)
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d (body: %s)", rec.Code, rec.Body.String())
+	}
+
+	var res model.CountyCompareResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatalf("failed to decode compare response: %v", err)
+	}
+	if len(res.Counties) != 3 {
+		t.Fatalf("expected 3 compared counties, got %d", len(res.Counties))
+	}
+	if res.Counties[0].CountyISO != "KE-30" || res.Counties[1].CountyISO != "KE-13" || res.Counties[2].CountyISO != "KE-31" {
+		t.Errorf("expected counties in requested order KE-30,KE-13,KE-31, got %v,%v,%v",
+			res.Counties[0].CountyISO, res.Counties[1].CountyISO, res.Counties[2].CountyISO)
+	}
+	if res.NationalMedians.MedianGCPPerCapita2024KSh != 211742 {
+		t.Errorf("expected national median GCP per capita 211742, got %d", res.NationalMedians.MedianGCPPerCapita2024KSh)
+	}
+}
+
+func TestCompareCounties_InvalidAndNotFound(t *testing.T) {
+	app := setupTestServer(t)
+
+	badPaths := []string{
+		"/api/v1/counties/compare",
+		"/api/v1/counties/compare?isos=KE-30",
+		"/api/v1/counties/compare?isos=KE-30,BAD",
+		"/api/v1/counties/compare?isos=KE-01,KE-02,KE-03,KE-04,KE-05,KE-06,KE-07,KE-08,KE-09",
+	}
+	for _, p := range badPaths {
+		req := httptest.NewRequest(http.MethodGet, p, nil)
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for %s, got %d (body: %s)", p, rec.Code, rec.Body.String())
+		}
+	}
+
+	reqNF := httptest.NewRequest(http.MethodGet, "/api/v1/counties/compare?isos=KE-30,KE-99", nil)
+	recNF := httptest.NewRecorder()
+	app.ServeHTTP(recNF, reqNF)
+	if recNF.Code != http.StatusNotFound {
+		t.Errorf("expected 404 for unknown ISO in compare, got %d", recNF.Code)
 	}
 }
