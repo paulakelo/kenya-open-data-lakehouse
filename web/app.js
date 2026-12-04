@@ -13,7 +13,9 @@ const state = {
   selectedLayer: null,
   map: null,
   geojsonLayer: null,
-  rankings: {}
+  rankings: {},
+  compareIsos: ['KE-30', 'KE-28', 'KE-31', 'KE-13'],
+  currentDetail: null
 };
 
 // Metric metadata & display config
@@ -152,6 +154,7 @@ async function fetchSpatialData() {
     renderChoropleth();
     updateLegend();
     populateSearchDropdown();
+    populateCompareSelect();
   } catch (err) {
     console.error('Failed to load county GeoJSON:', err);
     alert('Failed to load spatial data from Go Serving API: ' + err.message);
@@ -334,6 +337,7 @@ async function selectCounty(iso) {
 }
 
 function populateDrawer(c) {
+  state.currentDetail = c;
   document.getElementById('drawer-county-iso').textContent = c.county_iso;
   document.getElementById('drawer-county-name').textContent = c.county_name;
   document.getElementById('drawer-county-aliases').textContent = 
@@ -384,6 +388,13 @@ function populateDrawer(c) {
 
   // Render PostGIS Topological Neighbors
   renderNeighborsList(c.neighbors || []);
+  const cmpNeighborsBtn = document.getElementById('btn-compare-neighbors');
+  if (cmpNeighborsBtn) {
+    cmpNeighborsBtn.classList.toggle('hidden', !c.neighbors || c.neighbors.length === 0);
+  }
+
+  // Render Benchmarks vs National & Neighbor Medians
+  renderBenchmarks(c.benchmarks);
 
   // Spatial Footprint
   if (c.centroid_longitude && c.centroid_latitude) {
@@ -548,4 +559,193 @@ function setupEventListeners() {
       state.geojsonLayer.eachLayer(l => state.geojsonLayer.resetStyle(l));
     }
   });
+
+  // Peer Comparator controls
+  document.getElementById('btn-open-compare').addEventListener('click', () => {
+    openComparePanel(state.compareIsos);
+  });
+  document.getElementById('close-compare-btn').addEventListener('click', () => {
+    document.getElementById('compare-panel').classList.add('hidden');
+  });
+  document.getElementById('btn-compare-neighbors').addEventListener('click', () => {
+    if (!state.currentDetail) return;
+    const neighborIsos = (state.currentDetail.neighbors || []).slice(0, 7).map(n => n.neighbor_iso);
+    openComparePanel([state.currentDetail.county_iso, ...neighborIsos]);
+  });
+  document.getElementById('btn-preset-lake').addEventListener('click', () => {
+    // Kisumu, Homa Bay, Migori, Siaya, Kisii, Nyamira
+    const targets = ['Kisumu', 'Homa Bay', 'Migori', 'Siaya', 'Kisii', 'Nyamira'];
+    const isos = findIsosByNames(targets);
+    if (isos.length >= 2) openComparePanel(isos);
+  });
+  document.getElementById('btn-preset-cities').addEventListener('click', () => {
+    const targets = ['Nairobi', 'Mombasa', 'Nakuru', 'Kiambu', 'Kisumu', 'Uasin Gishu'];
+    const isos = findIsosByNames(targets);
+    if (isos.length >= 2) openComparePanel(isos);
+  });
+  document.getElementById('compare-add-select').addEventListener('change', e => {
+    const iso = e.target.value;
+    e.target.value = '';
+    if (iso && !state.compareIsos.includes(iso) && state.compareIsos.length < 8) {
+      openComparePanel([...state.compareIsos, iso]);
+    }
+  });
+}
+
+function findIsosByNames(names) {
+  const wanted = new Set(names.map(n => n.toLowerCase()));
+  const out = [];
+  state.countiesMap.forEach((feat, iso) => {
+    if (wanted.has(feat.properties.county_name.toLowerCase())) {
+      out.push(iso);
+    }
+  });
+  return out;
+}
+
+function renderBenchmarks(bm) {
+  const container = document.getElementById('drawer-benchmarks-grid');
+  if (!bm) {
+    container.innerHTML = '<span class="loading-hint">Benchmarks unavailable</span>';
+    return;
+  }
+  const natDelta = bm.pct_vs_national_median_gcp_per_capita;
+  const natCls = natDelta >= 0 ? 'delta-pos' : 'delta-neg';
+  const natSign = natDelta >= 0 ? '+' : '';
+
+  let neighborRow = '<div class="benchmark-row"><span>Neighbor Peer Median</span><strong>Coastal / 0 peers</strong></div>';
+  if (bm.neighbor_median_gcp_per_capita_2024_ksh != null && bm.delta_vs_neighbors_gcp_per_capita_ksh != null) {
+    const nDelta = bm.delta_vs_neighbors_gcp_per_capita_ksh;
+    const nCls = nDelta >= 0 ? 'delta-pos' : 'delta-neg';
+    const nSign = nDelta >= 0 ? '+' : '';
+    neighborRow = `
+      <div class="benchmark-row">
+        <span>vs. ${bm.neighbor_count} Border Neighbors (Median KSh ${bm.neighbor_median_gcp_per_capita_2024_ksh.toLocaleString()})</span>
+        <strong class="${nCls}">${nSign}KSh ${nDelta.toLocaleString()}</strong>
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="benchmark-row">
+      <span>National GCP / Capita Rank</span>
+      <strong>#${bm.rank_gcp_per_capita_2024} of 47</strong>
+    </div>
+    <div class="benchmark-row">
+      <span>Real Growth Rank (2020–2024)</span>
+      <strong>#${bm.rank_real_gcp_cagr} of 47</strong>
+    </div>
+    <div class="benchmark-row">
+      <span>vs. National Median (KSh ${bm.national_median_gcp_per_capita_2024_ksh.toLocaleString()})</span>
+      <strong class="${natCls}">${natSign}${natDelta.toFixed(1)}%</strong>
+    </div>
+    ${neighborRow}
+  `;
+}
+
+function populateCompareSelect() {
+  const select = document.getElementById('compare-add-select');
+  if (!select || !state.geojsonData) return;
+  const sorted = [...state.geojsonData.features].sort((a, b) =>
+    a.properties.county_name.localeCompare(b.properties.county_name)
+  );
+  select.innerHTML = '<option value="">+ Add county (2–8)...</option>';
+  sorted.forEach(f => {
+    const opt = document.createElement('option');
+    opt.value = f.id;
+    opt.textContent = `${f.properties.county_name} (${f.id})`;
+    select.appendChild(opt);
+  });
+}
+
+async function openComparePanel(isos) {
+  state.compareIsos = isos.slice(0, 8);
+  const panel = document.getElementById('compare-panel');
+  panel.classList.remove('hidden');
+  renderCompareChips();
+
+  const wrapper = document.getElementById('compare-table-wrapper');
+  if (state.compareIsos.length < 2) {
+    wrapper.innerHTML = '<div style="padding:16px;" class="loading-hint">Select at least 2 counties to compare.</div>';
+    return;
+  }
+
+  wrapper.innerHTML = '<div style="padding:16px;" class="loading-hint">Loading peer comparison...</div>';
+  try {
+    const res = await fetch(`${state.apiBase}/api/v1/counties/compare?isos=${state.compareIsos.join(',')}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderCompareTable(data);
+  } catch (err) {
+    wrapper.innerHTML = `<div style="padding:16px;" class="loading-hint">Comparison error: ${err.message}</div>`;
+  }
+}
+
+function renderCompareChips() {
+  const container = document.getElementById('compare-selected-chips');
+  container.innerHTML = '';
+  state.compareIsos.forEach(iso => {
+    const feat = state.countiesMap.get(iso);
+    const label = feat ? `${feat.properties.county_name} (${iso})` : iso;
+    const chip = document.createElement('span');
+    chip.className = 'compare-chip';
+    chip.innerHTML = `<span>${label}</span><button type="button" aria-label="Remove ${label}">&times;</button>`;
+    chip.querySelector('button').addEventListener('click', () => {
+      openComparePanel(state.compareIsos.filter(id => id !== iso));
+    });
+    container.appendChild(chip);
+  });
+}
+
+function renderCompareTable(data) {
+  const wrapper = document.getElementById('compare-table-wrapper');
+  const med = data.national_medians;
+  const rowsHtml = data.counties.map(c => {
+    const bm = c.benchmarks;
+    const medDelta = bm.pct_vs_national_median_gcp_per_capita;
+    const cls = medDelta >= 0 ? 'delta-pos' : 'delta-neg';
+    const sign = medDelta >= 0 ? '+' : '';
+    return `
+      <tr>
+        <td>${c.county_name} <small style="color:#64748b;">(${c.county_iso})</small></td>
+        <td>KSh ${c.gcp_2024_ksh_million.toLocaleString()} M</td>
+        <td>${bm.national_gcp_2024_share_pct.toFixed(2)}%</td>
+        <td>KSh ${c.gcp_per_capita_2024_ksh.toLocaleString()} <span class="${cls}">(${sign}${medDelta.toFixed(1)}%)</span></td>
+        <td>${c.real_gcp_cagr_2020_2024_pct.toFixed(2)}%</td>
+        <td>${c.population_2024.toLocaleString()}</td>
+        <td>${c.population_density_per_sq_km.toFixed(1)} /km²</td>
+        <td>#${bm.rank_gcp_per_capita_2024}</td>
+      </tr>
+    `;
+  }).join('');
+
+  wrapper.innerHTML = `
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th>County</th>
+          <th>2024 Nominal GCP</th>
+          <th>Nat. Share</th>
+          <th>2024 GCP / Capita (vs. Med)</th>
+          <th>Real CAGR (2016p)</th>
+          <th>2024 Pop.</th>
+          <th>Density</th>
+          <th>Per-Capita Rank</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr class="median-ref-row">
+          <td>National 47-County Median</td>
+          <td>KSh ${med.median_gcp_2024_ksh_million.toLocaleString()} M</td>
+          <td>—</td>
+          <td>KSh ${med.median_gcp_per_capita_2024_ksh.toLocaleString()}</td>
+          <td>${med.median_real_gcp_cagr_pct.toFixed(2)}%</td>
+          <td>—</td>
+          <td>—</td>
+          <td>#24</td>
+        </tr>
+      </tbody>
+    </table>
+  `;
 }

@@ -52,6 +52,9 @@
 
     <!-- Header Actions & Search -->
     <div class="header-actions">
+      <button id="btn-open-compare" class="compare-trigger-btn" title="Side-by-Side County Comparator">
+        ⚖️ Compare
+      </button>
       <div class="search-box">
         <input type="text" id="county-search" placeholder="Search county..." autocomplete="off">
         <span class="search-icon">🔍</span>
@@ -170,10 +173,26 @@
 
         <!-- PostGIS Topological Neighbors -->
         <div class="drawer-section">
-          <h3 class="section-title">Bordering Counties (PostGIS ST_Touches)</h3>
-          <p class="section-desc">Click neighbor to pan &amp; inspect</p>
+          <div class="section-header-row">
+            <div>
+              <h3 class="section-title">Bordering Counties (PostGIS ST_Touches)</h3>
+              <p class="section-desc">Click neighbor to pan &amp; inspect</p>
+            </div>
+            <button id="btn-compare-neighbors" class="mini-action-btn hidden" title="Compare this county with all bordering neighbors">
+              Compare Peers
+            </button>
+          </div>
           <div id="drawer-neighbors-list" class="neighbors-chips-container">
             <span class="loading-hint">Loading shared boundaries...</span>
+          </div>
+        </div>
+
+        <!-- Statistical & Neighbor Benchmarks -->
+        <div class="drawer-section" id="drawer-benchmarks-section">
+          <h3 class="section-title">Benchmarks vs. National &amp; Neighbor Medians</h3>
+          <p class="section-desc">47-county median &amp; PostGIS ST_Touches peer deltas</p>
+          <div id="drawer-benchmarks-grid" class="benchmark-rows">
+            <span class="loading-hint">Loading benchmarks...</span>
           </div>
         </div>
 
@@ -189,6 +208,28 @@
             <strong id="drawer-bbox">-</strong>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Peer County Comparator Modal / Panel -->
+    <section id="compare-panel" class="glass-panel hidden" aria-label="County Peer Comparator">
+      <div class="compare-header">
+        <div>
+          <h2>Side-by-Side County Benchmarking</h2>
+          <p class="subtitle">Normalized rates &amp; ranks vs. 47-county national medians (via Go <code>/api/v1/counties/compare</code>)</p>
+        </div>
+        <button id="close-compare-btn" class="close-btn" aria-label="Close Comparator">&times;</button>
+      </div>
+      <div class="compare-controls">
+        <select id="compare-add-select" aria-label="Add county to comparison">
+          <option value="">+ Add county (2–8)...</option>
+        </select>
+        <button class="mini-action-btn" id="btn-preset-lake">Lake Region Cluster</button>
+        <button class="mini-action-btn" id="btn-preset-cities">Major Urban Hubs</button>
+        <div id="compare-selected-chips" class="compare-chips"></div>
+      </div>
+      <div id="compare-table-wrapper" class="compare-table-wrapper">
+        <span class="loading-hint">Select at least 2 counties to compare.</span>
       </div>
     </section>
   </main>
