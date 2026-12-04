@@ -170,6 +170,80 @@ def generate_synthetic_lake(target_dir: Path) -> None:
     gcp_tbl = pa.Table.from_pylist(gcp_rows)
     pq.write_table(gcp_tbl, gcp_dir / "part-0.parquet")
 
+    # GCP Table 10 (Constant 2016 Prices)
+    const_dir = target_dir / "bronze/knbs/knbs_gcp2025_constant" / f"raw_run={run_ts}"
+    const_dir.mkdir(parents=True, exist_ok=True)
+    const_totals = {2020: 8019178, 2021: 8597270, 2022: 9000636, 2023: 9537313, 2024: 9990769}
+    const_bases = {y: tot // 47 for y, tot in const_totals.items()}
+    const_rems = {y: tot % 47 for y, tot in const_totals.items()}
+    const_rows = []
+    for idx, name in enumerate(canonical_names, start=1):
+        gcp_name = rev_aliases.get(name, name).upper()
+        if gcp_name == "ELGEYO/MARAKWET":
+            gcp_name = "ELGEYO/ MARAKWET"
+        const_rows.append(
+            {
+                "county_name": gcp_name,
+                "gcp_2020": const_bases[2020] + (const_rems[2020] if idx == 1 else 0),
+                "gcp_2021": const_bases[2021] + (const_rems[2021] if idx == 1 else 0),
+                "gcp_2022": const_bases[2022] + (const_rems[2022] if idx == 1 else 0),
+                "gcp_2023": const_bases[2023] + (const_rems[2023] if idx == 1 else 0),
+                "gcp_2024": const_bases[2024] + (const_rems[2024] if idx == 1 else 0),
+                "_source": "knbs",
+                "_dataset": "knbs_gcp2025_constant",
+                "_raw_run": run_ts,
+                "_raw_file": "2025-Gross-County-Product.pdf",
+                "_raw_page": 44,
+                "_raw_row": idx,
+                "_raw_sha256": "dummy",
+                "_retrieved_at": "2026-10-14T00:00:00Z",
+                "_pipeline_version": "0.1.0",
+                "_git_sha": "dummy",
+            }
+        )
+    pq.write_table(pa.Table.from_pylist(const_rows), const_dir / "part-0.parquet")
+
+    # GCP Table 1 (Actual 2019 + Projected 2020-2024 Population)
+    pop_dir = target_dir / "bronze/knbs/knbs_gcp2025_population" / f"raw_run={run_ts}"
+    pop_dir.mkdir(parents=True, exist_ok=True)
+    pop_totals = {
+        2019: 47564296,
+        2020: 48817520,
+        2021: 49720208,
+        2022: 50622897,
+        2023: 51525585,
+        2024: 52428273,
+    }
+    pop_bases = {y: tot // 47 for y, tot in pop_totals.items()}
+    pop_rems = {y: tot % 47 for y, tot in pop_totals.items()}
+    pop_rows = []
+    for idx, name in enumerate(canonical_names, start=1):
+        pop_name = rev_aliases.get(name, name).upper()
+        pop_rows.append(
+            {
+                "county_name": pop_name,
+                "pop_2019": pop_bases[2019] + (pop_rems[2019] if idx == 1 else 0),
+                "land_area_sq_km": 1000.0 + idx * 10.0,
+                "density_2019": 500 + idx,
+                "pop_2020": pop_bases[2020] + (pop_rems[2020] if idx == 1 else 0),
+                "pop_2021": pop_bases[2021] + (pop_rems[2021] if idx == 1 else 0),
+                "pop_2022": pop_bases[2022] + (pop_rems[2022] if idx == 1 else 0),
+                "pop_2023": pop_bases[2023] + (pop_rems[2023] if idx == 1 else 0),
+                "pop_2024": pop_bases[2024] + (pop_rems[2024] if idx == 1 else 0),
+                "_source": "knbs",
+                "_dataset": "knbs_gcp2025_population",
+                "_raw_run": run_ts,
+                "_raw_file": "2025-Gross-County-Product.pdf",
+                "_raw_page": 18,
+                "_raw_row": idx,
+                "_raw_sha256": "dummy",
+                "_retrieved_at": "2026-10-14T00:00:00Z",
+                "_pipeline_version": "0.1.0",
+                "_git_sha": "dummy",
+            }
+        )
+    pq.write_table(pa.Table.from_pylist(pop_rows), pop_dir / "part-0.parquet")
+
     # World Bank
     wb_dir = target_dir / "bronze/worldbank/worldbank_population" / f"raw_run={run_ts}"
     wb_dir.mkdir(parents=True, exist_ok=True)
