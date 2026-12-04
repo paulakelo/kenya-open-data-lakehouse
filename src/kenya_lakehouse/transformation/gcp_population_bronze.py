@@ -16,7 +16,7 @@ POP_TABLE_TITLE_REGEX = re.compile(
     r"Table\s+1\s*:\s*Population\s+from\s+2019\s+Census\s+and\s+Projected\s+Population",
     re.IGNORECASE,
 )
-POP_HEADER_MARKER_REGEX = re.compile(r"Projected\s+Population", re.IGNORECASE)
+POP_HEADER_MARKER_REGEX = re.compile(r"2019\s+KPHC|Land\s+Area", re.IGNORECASE)
 POP_ROW_PATTERN = re.compile(
     r"^(.+?)\s+([\d,]+)\s+([\d,.]+)\s+([\d,]+)\s+"
     r"([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)$"

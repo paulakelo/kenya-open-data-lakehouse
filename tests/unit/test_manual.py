@@ -139,3 +139,12 @@ def test_manual_runner_end_to_end(manual_cfg: ManualFileConfig, tmp_path: Path) 
     assert res3.status == "ingested"
     assert res3.run_dir != res1.run_dir
     assert res1.run_dir.exists()
+
+
+def test_cli_rejects_direct_ingest_on_shared_raw_dataset(tmp_path: Path, monkeypatch) -> None:
+    from kenya_lakehouse.cli import main
+
+    monkeypatch.setenv("LAKE_ROOT", str(tmp_path))
+    monkeypatch.setenv("LAKE_URI", str(tmp_path))
+    exit_code = main(["ingest", "knbs_gcp2025_constant"])
+    assert exit_code == 1
