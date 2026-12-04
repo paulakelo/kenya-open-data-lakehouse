@@ -62,6 +62,7 @@ def test_postgres_loader_idempotent_and_views() -> None:
     assert results["dim_county"] == 47
     assert results["fact_county_population"] == 47
     assert results["fact_county_gcp"] == 235
+    assert results["mart_county_benchmarks"] == 47
 
     # 2. Verify view v_county_profile queryable as reader
     with psycopg.connect(reader_url) as conn, conn.cursor() as cur:
@@ -270,6 +271,22 @@ def test_spatial_views_and_geojson_collection() -> None:
         assert int(nairobi_row[0]) == 4828205
         assert int(nairobi_row[1]) == 850332
         assert float(nairobi_row[2]) > 5.0
+
+        cur.execute(
+            """
+            SELECT national_gcp_2024_share_pct, neighbor_count,
+                   neighbor_median_gcp_per_capita_2024_ksh,
+                   delta_vs_neighbors_gcp_per_capita_ksh
+            FROM serving.v_county_benchmarks
+            WHERE county_iso = 'KE-30';
+            """
+        )
+        bm_row = cur.fetchone()
+        assert bm_row is not None
+        assert float(bm_row[0]) > 25.0
+        assert int(bm_row[1]) == 3  # Nairobi touches Kiambu, Kajiado, Machakos
+        assert int(bm_row[2]) > 0
+        assert int(bm_row[3]) > 0
 
         # 3. Topological County Adjacencies: v_county_neighbors
         cur.execute("SELECT count(*) FROM serving.v_county_neighbors;")

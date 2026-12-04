@@ -39,6 +39,7 @@ def test_repo_migration_files_discoverable() -> None:
         "003_create_serving_views.sql",
         "004_enable_postgis_and_spatial_serving.sql",
         "005_add_macro_cube_columns.sql",
+        "006_add_county_benchmarking_views.sql",
     ]
 
 
@@ -52,6 +53,7 @@ def test_table_columns_schema_alignment() -> None:
     assert "fact_county_population" in TABLE_COLUMNS
     assert "fact_county_gcp" in TABLE_COLUMNS
     assert "fact_national_indicator" in TABLE_COLUMNS
+    assert "mart_county_benchmarks" in TABLE_COLUMNS
 
     assert "county_iso" in TABLE_COLUMNS["dim_county"]
     assert "geometry" in TABLE_COLUMNS["dim_county"]
@@ -62,6 +64,8 @@ def test_table_columns_schema_alignment() -> None:
     assert "gcp_per_capita_ksh" in TABLE_COLUMNS["fact_county_gcp"]
     assert "real_gcp_per_capita_2016_ksh" in TABLE_COLUMNS["fact_county_gcp"]
     assert "indicator_id" in TABLE_COLUMNS["fact_national_indicator"]
+    assert "national_gcp_2024_share_pct" in TABLE_COLUMNS["mart_county_benchmarks"]
+    assert "rank_gcp_per_capita_2024" in TABLE_COLUMNS["mart_county_benchmarks"]
 
 
 def test_ensure_schema_migrations_table() -> None:
