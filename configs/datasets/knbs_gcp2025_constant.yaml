@@ -1,0 +1,9 @@
+name: knbs_gcp2025_constant
+source: knbs
+kind: manual_file
+raw_dataset: knbs_gcp2025
+source_url: https://www.knbs.or.ke/wp-content/uploads/2025/12/2025-Gross-County-Product.pdf
+filename: 2025-Gross-County-Product.pdf
+expected_sha256: 412af7c153b065b0e94cd74124274b12fade03554ccccad6ee50789b23661c2c
+license: "UNVERIFIED: no open license found; KNBS terms not confirmed. Do not redistribute."
+attribution: "Kenya National Bureau of Statistics: Gross County Product 2025 (December 2025), Table 10"

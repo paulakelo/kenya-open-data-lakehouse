@@ -1,0 +1,17 @@
+dataset: knbs_gcp2025_constant
+version: 1
+columns:
+  - {name: county_name, type: string, nullable: false}
+  - {name: gcp_2020,    type: int64,  nullable: false}
+  - {name: gcp_2021,    type: int64,  nullable: false}
+  - {name: gcp_2022,    type: int64,  nullable: false}
+  - {name: gcp_2023,    type: int64,  nullable: false}
+  - {name: gcp_2024,    type: int64,  nullable: false}
+primary_key: [county_name]
+row_count: {min: 47, max: 47}
+int_ranges:
+  gcp_2020: [15000, 4000000]
+  gcp_2021: [15000, 4000000]
+  gcp_2022: [15000, 4000000]
+  gcp_2023: [15000, 4000000]
+  gcp_2024: [15000, 4000000]
