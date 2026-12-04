@@ -50,6 +50,44 @@ models:
         tests:
           - not_null
 
+  - name: stg_gcp_county_constant
+    description: "Normalized time-series of real Gross County Product at constant 2016 prices (2020-2024) from KNBS GCP 2025 Table 10"
+    columns:
+      - name: county_iso
+        description: "Foreign key: county ISO code matching stg_geoboundaries_county"
+        tests:
+          - not_null
+      - name: year
+        description: "Calendar year (2020 to 2024)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2020, 2021, 2022, 2023, 2024]
+      - name: real_gcp_2016_ksh_million
+        description: "Real Gross County Product in KSh Million at constant 2016 prices"
+        tests:
+          - not_null
+
+  - name: stg_gcp_county_population
+    description: "Projected annual county population (2020-2024) from KNBS GCP 2025 Table 1"
+    columns:
+      - name: county_iso
+        description: "Foreign key: county ISO code matching stg_geoboundaries_county"
+        tests:
+          - not_null
+      - name: year
+        description: "Projection year (2020 to 2024)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2020, 2021, 2022, 2023, 2024]
+      - name: projected_population
+        description: "Projected county population in persons"
+        tests:
+          - not_null
+
   - name: stg_worldbank_indicators
     description: "Conformed national-level development indicators for Kenya from the World Bank API"
     columns:

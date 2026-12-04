@@ -24,6 +24,16 @@ sources:
         meta:
           external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/knbs/knbs_gcp2025/*/*.parquet', hive_partitioning=1)"
 
+      - name: knbs_gcp2025_constant
+        description: "KNBS 2025 Gross County Product report Table 10 county-level real GCP (constant 2016 prices)"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/knbs/knbs_gcp2025_constant/*/*.parquet', hive_partitioning=1)"
+
+      - name: knbs_gcp2025_population
+        description: "KNBS 2025 Gross County Product report Table 1 actual 2019 and projected 2020-2024 county population"
+        meta:
+          external_location: "read_parquet('{{ env_var(\"LAKE_ROOT\", \"data\") }}/bronze/knbs/knbs_gcp2025_population/*/*.parquet', hive_partitioning=1)"
+
   - name: silver
     description: "Silver conformed crosswalk mapping verified by Python engine"
     tables:

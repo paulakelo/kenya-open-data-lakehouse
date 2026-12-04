@@ -77,6 +77,22 @@ models:
         description: "Nominal GCP in KSh Million"
         tests:
           - not_null
+      - name: real_gcp_2016_ksh_million
+        description: "Real GCP in KSh Million at constant 2016 prices"
+        tests:
+          - not_null
+      - name: projected_population
+        description: "Same-year projected county population from KNBS GCP Table 1"
+        tests:
+          - not_null
+      - name: gcp_per_capita_ksh
+        description: "Nominal GCP per capita in KSh (same-year GCP / projected population)"
+        tests:
+          - not_null
+      - name: real_gcp_per_capita_2016_ksh
+        description: "Real GCP per capita in 2016 constant KSh"
+        tests:
+          - not_null
       - name: units
         description: "Unit of measurement"
         tests:
@@ -129,11 +145,27 @@ models:
         description: "Total county population in 2019 census"
         tests:
           - not_null
+      - name: population_2024
+        description: "Projected 2024 county population from KNBS GCP 2025 Table 1"
+        tests:
+          - not_null
       - name: gcp_2020_ksh_million
         description: "2020 nominal GCP in KSh Million"
         tests:
           - not_null
       - name: gcp_2024_ksh_million
         description: "2024 nominal GCP in KSh Million"
+        tests:
+          - not_null
+      - name: real_gcp_2024_2016_ksh_million
+        description: "2024 real GCP in KSh Million at constant 2016 prices"
+        tests:
+          - not_null
+      - name: real_gcp_cagr_2020_2024_pct
+        description: "Compound annual real GCP growth rate from 2020 to 2024 (%)"
+        tests:
+          - not_null
+      - name: gcp_per_capita_2024_ksh
+        description: "2024 nominal GCP per capita in KSh"
         tests:
           - not_null
