@@ -52,7 +52,7 @@ airflow-install:
 	uv sync --project pipelines/airflow --python 3.11
 
 airflow-test:
-	AIRFLOW__CORE__LOAD_EXAMPLES=False uv run --project pipelines/airflow pytest pipelines/airflow/tests/
+	tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT && AIRFLOW_HOME="$$tmpdir" AIRFLOW__CORE__LOAD_EXAMPLES=False uv run --project pipelines/airflow pytest pipelines/airflow/tests/
 
 airflow-up:
 	@echo "Starting Airflow standalone in pipelines/airflow/..."
