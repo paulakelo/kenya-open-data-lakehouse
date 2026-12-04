@@ -32,6 +32,20 @@ const METRIC_CONFIG = {
     format: val => val ? 'KSh ' + Number(val).toLocaleString() + ' M' : 'N/A',
     palette: ['#1e1b4b', '#4338ca', '#06b6d4', '#10b981', '#fbbf24']
   },
+  gcp_per_capita: {
+    prop: 'gcp_per_capita_2024_ksh',
+    label: '2024 GCP Per Capita (Nominal)',
+    unit: 'KSh / person',
+    format: val => val ? 'KSh ' + Math.round(Number(val)).toLocaleString() : 'N/A',
+    palette: ['#1e293b', '#0369a1', '#0ea5e9', '#10b981', '#facc15']
+  },
+  real_growth: {
+    prop: 'real_gcp_cagr_2020_2024_pct',
+    label: 'Real GCP Growth (2020–2024 CAGR)',
+    unit: '% / year (2016 prices)',
+    format: val => val != null ? Number(val).toFixed(2) + '%' : 'N/A',
+    palette: ['#312e81', '#2563eb', '#14b8a6', '#22c55e', '#fde047']
+  },
   population: {
     prop: 'population_2019',
     label: 'Total Population (2019)',
@@ -147,7 +161,7 @@ async function fetchSpatialData() {
 // 6. Ranking Calculations
 function calculateRankings() {
   if (!state.geojsonData) return;
-  const metrics = ['density', 'gcp', 'population', 'area'];
+  const metrics = Object.keys(METRIC_CONFIG);
 
   metrics.forEach(mKey => {
     const prop = METRIC_CONFIG[mKey].prop;
@@ -184,7 +198,7 @@ function getColor(val, min, max, palette) {
 
   // Log scale for density and GCP to handle skewed distributions (Nairobi/Mombasa)
   let ratio;
-  if (state.activeMetric === 'density' || state.activeMetric === 'gcp') {
+  if (state.activeMetric === 'density' || state.activeMetric === 'gcp' || state.activeMetric === 'gcp_per_capita') {
     const logMin = Math.log(Math.max(min, 1));
     const logMax = Math.log(Math.max(max, 1));
     const logVal = Math.log(Math.max(val, 1));
@@ -326,9 +340,11 @@ function populateDrawer(c) {
     `KNBS: ${c.census_county_name} | geoBoundaries: ${c.shape_id}`;
 
   // Primary stats
-  document.getElementById('drawer-stat-pop').textContent = c.population_2019 ? c.population_2019.toLocaleString() : '-';
+  const popVal = c.population_2024 || c.population_2019;
+  document.getElementById('drawer-stat-pop').textContent = popVal ? popVal.toLocaleString() : '-';
   const popRank = state.rankings['population']?.get(c.county_iso);
-  document.getElementById('drawer-stat-pop-rank').textContent = popRank ? `Rank: #${popRank} of 47` : '';
+  const popHint = c.population_2024 ? '2024 projected' : '2019 census';
+  document.getElementById('drawer-stat-pop-rank').textContent = popRank ? `${popHint} | #${popRank} of 47` : popHint;
 
   document.getElementById('drawer-stat-gcp').textContent = c.gcp_2024_ksh_million ? 'KSh ' + c.gcp_2024_ksh_million.toLocaleString() + ' M' : '-';
   const nationalGcpTotal = 14968095; // 2024 national total from manifest
@@ -336,6 +352,13 @@ function populateDrawer(c) {
     const share = ((c.gcp_2024_ksh_million / nationalGcpTotal) * 100).toFixed(1);
     document.getElementById('drawer-stat-gcp-share').textContent = `${share}% of National GCP`;
   }
+
+  document.getElementById('drawer-stat-per-capita').textContent = c.gcp_per_capita_2024_ksh
+    ? 'KSh ' + Number(c.gcp_per_capita_2024_ksh).toLocaleString()
+    : '-';
+  document.getElementById('drawer-stat-real-cagr').textContent = c.real_gcp_cagr_2020_2024_pct != null
+    ? `Real CAGR: ${Number(c.real_gcp_cagr_2020_2024_pct).toFixed(2)}% (2016p)`
+    : 'Real CAGR: -';
 
   document.getElementById('drawer-stat-area').textContent = c.area_sq_km ? c.area_sq_km.toLocaleString() + ' km²' : '-';
   document.getElementById('drawer-stat-density').textContent = c.population_density_per_sq_km ? c.population_density_per_sq_km.toFixed(1) : '-';

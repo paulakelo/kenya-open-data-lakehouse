@@ -106,7 +106,9 @@ def build_bronze(
     if store is None:
         store = LocalStore(lake_root)
 
-    raw_name = cfg.raw_dataset if isinstance(cfg, ManualFileConfig) and cfg.raw_dataset else cfg.name
+    raw_name = (
+        cfg.raw_dataset if isinstance(cfg, ManualFileConfig) and cfg.raw_dataset else cfg.name
+    )
     raw_prefix = f"raw/{cfg.source}/{raw_name}"
     latest = latest_run(raw_prefix, store=store)
     if latest is None:

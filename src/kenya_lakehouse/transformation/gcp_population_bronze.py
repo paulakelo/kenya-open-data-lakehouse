@@ -8,7 +8,7 @@ import pdfplumber
 import pyarrow as pa
 
 from kenya_lakehouse.metadata.manifest import Manifest
-from kenya_lakehouse.transformation.gcp_bronze import GcpParseError, ROUNDING_TOLERANCE
+from kenya_lakehouse.transformation.gcp_bronze import ROUNDING_TOLERANCE, GcpParseError
 from kenya_lakehouse.transformation.lineage import LINEAGE_FIELDS, lineage_values
 from kenya_lakehouse.validation.contract import Contract, arrow_schema
 

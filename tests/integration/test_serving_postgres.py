@@ -250,9 +250,26 @@ def test_spatial_views_and_geojson_collection() -> None:
         assert first_feat["id"].startswith("KE-")
         assert first_feat["geometry"]["type"] == "MultiPolygon"
         assert "population_2019" in first_feat["properties"]
+        assert "population_2024" in first_feat["properties"]
         assert "gcp_2024_ksh_million" in first_feat["properties"]
+        assert "real_gcp_2024_2016_ksh_million" in first_feat["properties"]
+        assert "real_gcp_cagr_2020_2024_pct" in first_feat["properties"]
+        assert "gcp_per_capita_2024_ksh" in first_feat["properties"]
         assert "area_sq_km" in first_feat["properties"]
         assert "centroid" in first_feat["properties"]
+
+        cur.execute(
+            """
+            SELECT population_2024, gcp_per_capita_2024_ksh, real_gcp_cagr_2020_2024_pct
+            FROM serving.v_county_spatial
+            WHERE county_iso = 'KE-30';
+            """
+        )
+        nairobi_row = cur.fetchone()
+        assert nairobi_row is not None
+        assert int(nairobi_row[0]) == 4828205
+        assert int(nairobi_row[1]) == 850332
+        assert float(nairobi_row[2]) > 5.0
 
         # 3. Topological County Adjacencies: v_county_neighbors
         cur.execute("SELECT count(*) FROM serving.v_county_neighbors;")

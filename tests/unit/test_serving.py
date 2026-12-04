@@ -38,6 +38,7 @@ def test_repo_migration_files_discoverable() -> None:
         "002_create_serving_tables.sql",
         "003_create_serving_views.sql",
         "004_enable_postgis_and_spatial_serving.sql",
+        "005_add_macro_cube_columns.sql",
     ]
 
 
@@ -56,6 +57,10 @@ def test_table_columns_schema_alignment() -> None:
     assert "geometry" in TABLE_COLUMNS["dim_county"]
     assert "total_population" in TABLE_COLUMNS["fact_county_population"]
     assert "gcp_amount_ksh_million" in TABLE_COLUMNS["fact_county_gcp"]
+    assert "real_gcp_2016_ksh_million" in TABLE_COLUMNS["fact_county_gcp"]
+    assert "projected_population" in TABLE_COLUMNS["fact_county_gcp"]
+    assert "gcp_per_capita_ksh" in TABLE_COLUMNS["fact_county_gcp"]
+    assert "real_gcp_per_capita_2016_ksh" in TABLE_COLUMNS["fact_county_gcp"]
     assert "indicator_id" in TABLE_COLUMNS["fact_national_indicator"]
 
 

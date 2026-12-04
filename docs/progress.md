@@ -23,6 +23,7 @@ This document is the repository's single source of truth for completed milestone
 | **M12: PostGIS & Spatial Serving** | Done | PostGIS 3.5, stored MultiPolygon geom, GiST index, spatial views, GeoJSON FeatureCollection | `make check`, `make test-integration` (9 passed), spatial views |
 | **M13: Go Serving API** | Done | High-performance Go microservice, pgxpool, Go 1.22 stdlib routing, GeoJSON streaming | `make check`, `make api-test` (11 passed with -race), live curl probes |
 | **M14: Interactive Frontend Map** | Done | Rich Leaflet choropleth, PostGIS GeoJSON streaming, county inspector drawer, SVG charts | `make check`, HTTP probe tests, browser app |
+| **M15: Macroeconomic Cube (P1)** | Done | Real constant-2016 GCP (Table 10), projected pop (Table 1), same-year GCP per capita, real CAGR | `make check`, `make dbt-build` (PASS=81), `make test-integration` (9 passed), `make api-test` (11 passed) |
 
 ---
 
@@ -501,8 +502,39 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 15: Macroeconomic Cube (P1: Constant-2016 Real GCP & Projected Population)
+
+- **Done:**
+  - **Shared Raw Dataset Config (`raw_dataset`)**:
+    - Extended `ManualFileConfig` in `src/kenya_lakehouse/ingestion/config.py` with optional `raw_dataset` so multiple Bronze datasets can extract from the single immutable 11 MB `2025-Gross-County-Product.pdf` raw run without duplicating raw bytes, while guarding `lakehouse ingest` against direct ingestion on derived dataset configs.
+  - **Table 10 (Real Constant-2016 GCP) & Table 1 (Projected Population) Bronze Builders**:
+    - Parameterized `src/kenya_lakehouse/transformation/gcp_bronze.py` to parse both Table 8 (current prices) and Table 10 (constant `2016=100` prices, 2020–2024) with national total reconciliation (`±3` tolerance).
+    - Created `src/kenya_lakehouse/transformation/gcp_population_bronze.py` to parse Table 1 (actual 2019 + projected 2020–2024 population, KNBS land area, density) with `KENYA` total row reconciliation (`±3` tolerance).
+    - Added dataset configs (`configs/datasets/knbs_gcp2025_constant.yaml`, `knbs_gcp2025_population.yaml`) and strict data contracts (`data_contracts/knbs_gcp2025_constant.yaml`, `knbs_gcp2025_population.yaml`).
+    - Built both Bronze tables (`47` rows each) from the existing raw PDF run; verified idempotent reruns (`exists`).
+  - **dbt Silver & Gold Macroeconomic Cube**:
+    - Added Silver staging models `stg_gcp_county_constant.sql` and `stg_gcp_county_population.sql` with normalized crosswalk joins (`ELGEYO/MARAKWET` / `ELGEYO/ MARAKWET`).
+    - Extended Gold `fact_county_gcp` (`235` rows) with `real_gcp_2016_ksh_million`, `projected_population`, same-year `gcp_per_capita_ksh`, and `real_gcp_per_capita_2016_ksh`, and `mart_county_profile` (`47` rows) with `population_2024`, `real_gcp_2020_2016_ksh_million`, `real_gcp_2024_2016_ksh_million`, `real_gcp_cagr_2020_2024_pct`, `gcp_per_capita_2024_ksh`, and `real_gcp_per_capita_2024_ksh`.
+    - Added singular dbt reconciliation tests (`assert_constant_gcp_2024_reconciles_with_manifest`, `assert_projected_pop_2024_reconciles_with_manifest`, `assert_same_year_per_capita_positive`) and updated `scripts/create_synthetic_fixtures.py`.
+  - **Serving DB, Go API & Leaflet UI**:
+    - Added `db/migrations/005_add_macro_cube_columns.sql` extending `serving.fact_county_gcp` and updating `v_county_profile`, `v_county_spatial`, `v_county_geojson_feature`, and `v_county_geojson_collection`.
+    - Updated `src/kenya_lakehouse/serving/loader.py`, Go API models/handlers (`?sort=gcp_per_capita|real_gcp|real_growth`), and Leaflet UI (`web/index.html`, `web/app.js`) with choropleth tabs for **GCP/Capita (2024)** and **Real CAGR (%)**.
+- **Evidence:**
+  - `make check`: 100% green across Ruff, strict Mypy, Python unit tests, synthetic `dbt-ci` (`PASS=81`), `airflow-test` (`7 passed`), and Go `api-test -race`.
+  - `make dbt-build` on real data lakehouse: `PASS=81 WARN=0 ERROR=0`.
+  - `make test-integration`: `9 passed` against live PostgreSQL/PostGIS (`serving.fact_county_gcp`: 235 rows; Nairobi 2024 `gcp_per_capita_2024_ksh = 850,332`, matching KNBS Annexe IV exactly).
+  - `make api-test`: `11 passed` live with `-race`.
+- **Decisions:**
+  - **Deferred Annexes I–III (Sectoral GVA 2022–2024):** Probing `2025-Gross-County-Product.pdf` with both `pdfplumber` and `pypdfium2` confirmed clipped/missing digits in the published KNBS PDF cells on 4 county rows (`MOMBASA` 2024 `-100,000`, `MACHAKOS` 2024 `-9,999`, `KIAMBU` 2022 `-200,002`, `NAIROBI CITY` 2022 `-1,305,775`). Per repo contract standards, Annexes I–III are deferred rather than loosening reconciliation tolerances or storing corrupted figures.
+  - **Same-Year Per Capita Only:** Same-year `gcp_per_capita_ksh` is computed strictly against Table 1 projected annual population (`2020–2024`), eliminating any cross-year mismatch with 2019 census counts.
+
+---
+
 ## Open Items / Next Steps
 
-1. **Portfolio Finalization & Packaging:**
-   - Multi-stage Dockerfile packaging the Go API and static web map into a minimal container (`scratch` or `alpine`).
-   - Project showcase documentation, screenshots, and architecture diagrams in `README.md`.
+1. **M16 (P2 — Spatial & Statistical Benchmarking Mart + UI Comparator):**
+   - Zero new PDFs: compute `national_gva_share_pct`, national medians (`percentile_cont(0.5)`), growth/output ranks, and border-neighbor deltas via `serving.v_county_neighbors`, plus `/api/v1/counties/compare` in Go and a side-by-side comparison mode in Leaflet.
+2. **M17 (P3 — Multi-Edition Revision Audit):**
+   - Manually ingest `2024-Gross-County-Product.pdf`, key overlapping years by `(county_iso, year, edition_year)` in Silver, and add `fact_gcp_revision_audit` in Gold.
+3. **Optional M18 (P4 — Welfare & Socio-Economic Overlay) & Packaging:**
+   - Poverty/inclusion overlay (`The-Kenya-Poverty-Report-2022.pdf` or GCP 2025 Tables 3/4/6/7), multi-stage Dockerfile for Go API + web map, and README architecture diagrams.

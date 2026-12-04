@@ -252,115 +252,6 @@ def test_gcp_bronze_reconciliation_mismatch(tmp_path: Path, gcp_contract: Contra
     assert not bronze_dir.exists()
 
 
-def _build_constant_synthetic_pdf(
-    count: int = 47,
-    wrapped: bool = False,
-    omit_total: bool = False,
-    mismatch_year_diff: int = 0,
-) -> bytes:
-    counties = _synthetic_counties(count)
-    # Scale down slightly for constant 2016 prices
-    const_counties = [(n, [int(v * 0.75) for v in vals]) for n, vals in counties]
-
-    p1_lines: list[tuple[str, float, float]] = [
-        ("Table 10: Gross County Product at Constant 2016 Prices+, 2020-2024", 50, 750.0),
-        ("Constant (2016=100) Prices, KSh Million", 50, 738.0),
-        ("County 2020 2021 2022 2023 2024*", 50, 726.0),
-    ]
-    y = 700.0
-    for name, vals in const_counties[:18]:
-        line_str = f"{name} {vals[0]:,d} {vals[1]:,d} {vals[2]:,d} {vals[3]:,d} {vals[4]:,d}"
-        p1_lines.append((line_str, 50, y))
-        y -= 15.0
-
-    p2_lines: list[tuple[str, float, float]] = [
-        ("GROSS COUNTY PRODUCT - 2025", 50, 750.0),
-        ("Constant (2016=100) Prices, KSh Million", 50, 738.0),
-        ("County 2020 2021 2022 2023 2024*", 50, 726.0),
-    ]
-    y = 700.0
-    for idx, (name, vals) in enumerate(const_counties[18:]):
-        if wrapped and idx == 0:
-            line_str = f"ELGEYO/ {vals[0]:,d} {vals[1]:,d} {vals[2]:,d} {vals[3]:,d} {vals[4]:,d}"
-            p2_lines.append((line_str, 50, y))
-            y -= 15.0
-            p2_lines.append(("MARAKWET", 50, y))
-            y -= 15.0
-        else:
-            line_str = f"{name} {vals[0]:,d} {vals[1]:,d} {vals[2]:,d} {vals[3]:,d} {vals[4]:,d}"
-            p2_lines.append((line_str, 50, y))
-            y -= 15.0
-
-    if not omit_total:
-        totals = [sum(c[1][yr_idx] for c in const_counties) for yr_idx in range(5)]
-        totals[4] += mismatch_year_diff
-        total_str = f"Total {' '.join(f'{t:,d}' for t in totals)}"
-        p2_lines.append((total_str, 50, y - 10))
-
-    return make_pdf([p1_lines, p2_lines])
-
-
-def test_gcp_constant_bronze_shared_raw_happy_path(tmp_path: Path) -> None:
-    pdf_bytes = _build_constant_synthetic_pdf(count=47, wrapped=True)
-    _setup_raw_run(tmp_path, pdf_bytes)
-    const_contract = load_contract("knbs_gcp2025_constant", Path("data_contracts"))
-    const_cfg = ManualFileConfig(
-        name="knbs_gcp2025_constant",
-        source="knbs",
-        kind="manual_file",
-        raw_dataset="knbs_gcp2025",
-        source_url="https://example.com/gcp.pdf",
-        filename="2025-Gross-County-Product.pdf",
-        expected_sha256=sha256_bytes(pdf_bytes),
-        license="UNVERIFIED",
-        attribution="KNBS GCP 2025",
-    )
-
-    res = build_bronze(const_cfg, const_contract, tmp_path)
-    assert res.status == "built"
-    assert res.rows == 47
-    bronze_dir = (
-        tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
-    )
-    assert (bronze_dir / "part-0.parquet").is_file()
-    manifest_text = (bronze_dir / "_bronze_manifest.json").read_text()
-    assert '"price_basis": "constant_2016"' in manifest_text
-
-    res2 = build_bronze(const_cfg, const_contract, tmp_path)
-    assert res2.status == "exists"
-
-
-def test_gcp_constant_reconciliation_mismatch_writes_nothing(tmp_path: Path) -> None:
-    pdf_bytes = _build_constant_synthetic_pdf(count=47, mismatch_year_diff=500)
-    _setup_raw_run(tmp_path, pdf_bytes)
-    const_contract = load_contract("knbs_gcp2025_constant", Path("data_contracts"))
-    const_cfg = ManualFileConfig(
-        name="knbs_gcp2025_constant",
-        source="knbs",
-        kind="manual_file",
-        raw_dataset="knbs_gcp2025",
-        source_url="https://example.com/gcp.pdf",
-        filename="2025-Gross-County-Product.pdf",
-        expected_sha256=sha256_bytes(pdf_bytes),
-        license="UNVERIFIED",
-        attribution="KNBS GCP 2025",
-    )
-
-    with pytest.raises(ContractViolation, match="Table 10 2024 reconciliation mismatch"):
-        build_bronze(const_cfg, const_contract, tmp_path)
-
-    bronze_dir = (
-        tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
-    )
-    assert not bronze_dir.exists()
-
-
-def test_gcp_constant_wrapped_line_parsed() -> None:
-    pdf_bytes = _build_constant_synthetic_pdf(count=47, wrapped=True)
-    rows, _ = parse_constant_gcp_pdf(pdf_bytes, "synthetic.pdf")
-    assert any(r["county_name"] == "ELGEYO/ MARAKWET" for r in rows)
-
-
 def test_gcp_bronze_row_count_bounds_46_and_48(tmp_path: Path, gcp_contract: Contract) -> None:
     # 46 rows
     pdf_bytes_46 = _build_valid_synthetic_pdf(count=46)
@@ -456,9 +347,7 @@ def test_gcp_constant_bronze_shared_raw_happy_path(tmp_path: Path) -> None:
     res = build_bronze(const_cfg, const_contract, tmp_path)
     assert res.status == "built"
     assert res.rows == 47
-    bronze_dir = (
-        tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
-    )
+    bronze_dir = tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
     assert (bronze_dir / "part-0.parquet").is_file()
     manifest_text = (bronze_dir / "_bronze_manifest.json").read_text()
     assert '"price_basis": "constant_2016"' in manifest_text
@@ -486,9 +375,7 @@ def test_gcp_constant_reconciliation_mismatch_writes_nothing(tmp_path: Path) -> 
     with pytest.raises(ContractViolation, match="Table 10 2024 reconciliation mismatch"):
         build_bronze(const_cfg, const_contract, tmp_path)
 
-    bronze_dir = (
-        tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
-    )
+    bronze_dir = tmp_path / "bronze" / "knbs" / "knbs_gcp2025_constant" / "raw_run=20261014T100000Z"
     assert not bronze_dir.exists()
 
 
