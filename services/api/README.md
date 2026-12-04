@@ -19,8 +19,9 @@ A high-performance, lightweight Go HTTP microservice that serves Kenya statistic
 | Method | Path | Description | Response Content-Type |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/healthz` | Health and database connectivity check | `application/json` |
-| `GET` | `/api/v1/counties` | List all 47 counties (supports `?sort=name\|population\|gcp\|area\|density` & `?order=asc\|desc`) | `application/json` |
-| `GET` | `/api/v1/counties/{iso}` | Detailed profile for a county (demographics, 2020–2024 GCP history, neighbors) | `application/json` |
+| `GET` | `/api/v1/counties` | List all 47 counties (supports `?sort=name\|population\|population2024\|gcp\|real_gcp\|real_growth\|gcp_per_capita\|area\|density` & `?order=asc\|desc`) | `application/json` |
+| `GET` | `/api/v1/counties/compare` | Side-by-side peer comparison for 2–8 counties (`?isos=KE-30,KE-28,KE-31`) with national medians | `application/json` |
+| `GET` | `/api/v1/counties/{iso}` | Detailed profile for a county (demographics, 2020–2024 nominal/real GCP history, benchmarks, neighbors) | `application/json` |
 | `GET` | `/api/v1/spatial/counties.geojson` | Full-country RFC 7946 GeoJSON FeatureCollection | `application/geo+json` |
 | `GET` | `/api/v1/spatial/counties/{iso}` | Single county GeoJSON Feature (supports optional `.geojson` suffix) | `application/geo+json` |
 | `GET` | `/api/v1/spatial/neighbors/{iso}` | Topological county neighbors and shared boundary length (km) | `application/json` |
@@ -66,6 +67,9 @@ curl -s "http://localhost:8000/api/v1/counties?sort=density&order=desc" | jq '.[
 
 # 3. County details for Nairobi (KE-30)
 curl -s http://localhost:8000/api/v1/counties/KE-30 | jq .
+
+# 4. Side-by-side comparison across peer counties
+curl -s "http://localhost:8000/api/v1/counties/compare?isos=KE-30,KE-28,KE-31" | jq .
 
 # 4. Stream Kenya nationwide GeoJSON FeatureCollection
 curl -s http://localhost:8000/api/v1/spatial/counties.geojson | jq '.type, (.features | length)'

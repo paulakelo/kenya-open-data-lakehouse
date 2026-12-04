@@ -24,6 +24,7 @@ This document is the repository's single source of truth for completed milestone
 | **M13: Go Serving API** | Done | High-performance Go microservice, pgxpool, Go 1.22 stdlib routing, GeoJSON streaming | `make check`, `make api-test` (11 passed with -race), live curl probes |
 | **M14: Interactive Frontend Map** | Done | Rich Leaflet choropleth, PostGIS GeoJSON streaming, county inspector drawer, SVG charts | `make check`, HTTP probe tests, browser app |
 | **M15: Macroeconomic Cube (P1)** | Done | Real constant-2016 GCP (Table 10), projected pop (Table 1), same-year GCP per capita, real CAGR | `make check`, `make dbt-build` (PASS=81), `make test-integration` (9 passed), `make api-test` (11 passed) |
+| **M16: Benchmarking Mart & Comparator (P2)** | Done | `mart_county_benchmarks`, `v_county_benchmarks` neighbor deltas, Go `/compare`, Leaflet comparator | `make check` (PASS=98 dbt), `make test-integration` (9 passed), `make api-test` (13 passed with -race) |
 
 ---
 
@@ -530,11 +531,34 @@ This document is the repository's single source of truth for completed milestone
 
 ---
 
+### Milestone 16: Spatial & Statistical Benchmarking Mart + Comparator UI (P2)
+
+- **Done:**
+  - **dbt Gold Benchmarking Mart (`mart_county_benchmarks`)**:
+    - Added `dbt/models/gold/mart_county_benchmarks.sql` materializing 47-county national GVA/population shares, nominal YoY (`2023–2024`) and CAGR (`2020–2024`), 47-county national medians via `PERCENTILE_CONT(0.5)`, percentage/percentage-point deltas vs. national medians, and deterministic `1..47` national ranks.
+    - Added schema tests in `dbt/models/gold/_gold.yml` and singular reconciliation test `dbt/tests/assert_benchmark_shares_sum_to_100.sql`.
+    - Added data dictionary `docs/data-dictionary/mart_county_benchmarks.md`.
+  - **PostgreSQL Serving & PostGIS Neighbor Benchmarking (`v_county_benchmarks`)**:
+    - Added `db/migrations/006_add_county_benchmarking_views.sql` creating `serving.mart_county_benchmarks` and `serving.v_county_benchmarks`, joining Gold benchmarks against PostGIS `serving.v_county_neighbors` (`ST_Touches`) to compute each county's bordering-peer median GCP per capita, real CAGR median, and peer deltas.
+    - Updated `src/kenya_lakehouse/serving/loader.py` to atomically load `mart_county_benchmarks` (`47` rows).
+  - **Go Serving API (`/api/v1/counties/compare`)**:
+    - Extended `CountyDetail` with `benchmarks` and added `GET /api/v1/counties/compare?isos=...` (validating 2–8 unique `KE-XX` ISOs, returning `400` on invalid params, `404` on unknown ISOs, and ordered peer metrics + national medians).
+    - Added `TestCompareCounties_Valid` and `TestCompareCounties_InvalidAndNotFound` in `services/api/internal/handler/handler_test.go`.
+  - **Leaflet Comparator UI (`web/`)**:
+    - Added **Compare** modal/panel (`#compare-panel`) with multi-county selection, Lake Region & Urban Hub presets, and **"Compare Peers"** shortcut from any county's `ST_Touches` neighbor section, plus National/Neighbor median deltas inside the inspector drawer.
+- **Evidence:**
+  - `make dbt-build` & `make check`: `PASS=98` in dbt (12 external models, 86 data tests), `123` Python unit tests, `7` Airflow tests, Ruff & strict Mypy clean.
+  - `make test-integration`: `9 passed` (`serving.mart_county_benchmarks`: 47 rows; Nairobi `27.43%` national share, `3` border neighbors, positive peer delta).
+  - `make api-test`: `13 passed` live against PostGIS with `-race` (11 handler tests + 2 config tests).
+- **Decisions:**
+  - **Medians (`PERCENTILE_CONT(0.5)`) Alongside Shares:** National medians prevent Nairobi (`27.43%` of national GCP, `+301.59%` above median per capita) from skewing peer comparisons.
+  - **`ROW_NUMBER()` Tie-Breaker on Ranks:** Deterministic `ORDER BY metric DESC, county_iso ASC` guarantees unique `1..47` ranks across both real data and synthetic CI fixtures.
+
+---
+
 ## Open Items / Next Steps
 
-1. **M16 (P2 — Spatial & Statistical Benchmarking Mart + UI Comparator):**
-   - Zero new PDFs: compute `national_gva_share_pct`, national medians (`percentile_cont(0.5)`), growth/output ranks, and border-neighbor deltas via `serving.v_county_neighbors`, plus `/api/v1/counties/compare` in Go and a side-by-side comparison mode in Leaflet.
-2. **M17 (P3 — Multi-Edition Revision Audit):**
+1. **M17 (P3 — Multi-Edition Revision Audit):**
    - Manually ingest `2024-Gross-County-Product.pdf`, key overlapping years by `(county_iso, year, edition_year)` in Silver, and add `fact_gcp_revision_audit` in Gold.
-3. **Optional M18 (P4 — Welfare & Socio-Economic Overlay) & Packaging:**
+2. **Optional M18 (P4 — Welfare & Socio-Economic Overlay) & Packaging:**
    - Poverty/inclusion overlay (`The-Kenya-Poverty-Report-2022.pdf` or GCP 2025 Tables 3/4/6/7), multi-stage Dockerfile for Go API + web map, and README architecture diagrams.

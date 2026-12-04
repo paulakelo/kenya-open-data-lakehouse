@@ -64,6 +64,8 @@ Database migrations are defined as plain, numbered SQL files in `db/migrations/`
 - `002_create_serving_tables.sql`: Creates dimensional tables (`dim_county`), fact tables (`fact_county_population`, `fact_county_gcp`, `fact_national_indicator`), constraints, and indexes.
 - `003_create_serving_views.sql`: Creates the analytical view `serving.v_county_profile`.
 - `004_enable_postgis_and_spatial_serving.sql`: Enables `postgis` extension, creates PostGIS `geom GEOMETRY(MultiPolygon, 4326)` stored generated column, GiST spatial index (`idx_dim_county_geom`), spatial validity check constraint (`chk_dim_county_geom_valid`), and spatial views (`v_county_spatial`, `v_county_geojson_feature`, `v_county_geojson_collection`, `v_county_neighbors`).
+- `005_add_macro_cube_columns.sql`: Adds constant-2016 real GCP, projected annual population, and same-year per-capita columns to `fact_county_gcp` and spatial views.
+- `006_add_county_benchmarking_views.sql`: Creates `serving.mart_county_benchmarks` and `serving.v_county_benchmarks` joining Gold shares/medians/ranks with `ST_Touches` border-neighbor peer medians.
 
 Run pending migrations:
 
